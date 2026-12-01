@@ -279,6 +279,25 @@ echo "{$(note 0xdef "$halves" 0)}" >"$tmp/omasizer-layouts.json"
 expect_moved "" --settle 0x999
 export CLIENTS="[$(win 0xdef 100 100 941 1120),$(win 0x999 300 300 500 400 1 floated)]"
 expect_moved "" --settle 0x999
+
+# Fill: a window that has just opened takes the free zone nearest it, and takes no focus.
+export CLIENTS="[$(win 0xdef 12 68 624 1120),$(win 0x123 1284 68 624 1120),$(win 0x999 710 220 500 400 1 floated)]"
+echo "{$(note 0xdef "$thirds" 0),$(note 0x123 "$thirds" 2)}" >"$tmp/omasizer-layouts.json"
+expect_moved $'0x999 resize 619,1120\n0x999 move 650,68' --fill 999
+[[ $(grep -c 'hl.dsp.focus' "$LOG") == 0 ]] || { echo "fill took focus" >&2; exit 1; }
+# With every zone taken it stays where it opened, unlike a window back from the dock.
+export CLIENTS="[$(win 0xdef 12 68 941 1120),$(win 0x456 967 68 941 1120),$(win 0x999 710 220 500 400 1 floated)]"
+echo "{$(note 0xdef "$halves" 0),$(note 0x456 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+expect_moved "" --fill 0x999
+# A dialog stays put, and nothing fills with reflow off.
+export CLIENTS="[$(win 0xdef 12 68 941 1120),$(win 0x999 710 220 500 400)]"
+echo "{$(note 0xdef "$halves" 0)}" >"$tmp/omasizer-layouts.json"
+expect_moved "" --fill 0x999
+export CLIENTS="[$(win 0xdef 12 68 941 1120),$(win 0x999 710 220 500 400 1 floated)]"
+rm "$tmp/omarchy/shell.json"
+expect_moved "" --fill 0x999
+reflow_on
+expect_moved $'0x999 resize 941,1120\n0x999 move 967,68' --fill 0x999
 rm "$tmp/omarchy/shell.json" "$tmp/omasizer-layouts.json" "$tmp/omasizer-restore.json"
 unset CLIENTS
 
@@ -376,7 +395,7 @@ rm -f "$tmp/omasizer-restore.json" "$tmp/omasizer-layouts.json"
 for args in "0 600" "--zone 0 0 1.5 1" "--zone 0 0 x 1" "--zone 0 0 1" "--move left" "--move sideways $spec" \
   '--move left {"layouts":[],"starred":0}' "--move left {\"layouts\":[$halves],\"starred\":1}" "--layout [[0,0,2,1]] --zone 0 0 1 1" "--layout $halves 800 600" \
   "--layout $halves --span 0 2" "--layout $halves --span x 1" "--layout $halves --span 0" "--span 0 1" "--grow left" \
-  "--grow sideways $spec" "--restore 0xabc extra" "--restore window" "800 600 window" "--settle" "--settle window" "--settle abc extra" "--forget" "--forget window" "--forget 0x" "--forget abc extra"; do
+  "--grow sideways $spec" "--restore 0xabc extra" "--restore window" "800 600 window" "--settle" "--settle window" "--settle abc extra" "--fill" "--fill window" "--fill abc extra" "--forget" "--forget window" "--forget 0x" "--forget abc extra"; do
   if "$root/bin/omasizer" $args 2>/dev/null; then echo "accepted: $args" >&2; exit 1; fi
 done
 

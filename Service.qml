@@ -227,6 +227,13 @@ Item {
           Quickshell.execDetached([root.pluginDir + "bin/omasizer", "--forget", address])
         delete root.minimized[address.replace(/^0x/, "")]
       }
+      // A window that has just opened fills a free zone of its workspace's layout, once Omarchy's
+      // floating mode has floated and tagged it. openwindow gives the address without its 0x first.
+      if (event && String(event.name) === "openwindow" && root.settings.reflow) {
+        var opened = String(event.data || "").split(",")[0].replace(/^0x/, "")
+        if (/^[0-9a-f]+$/.test(opened))
+          Quickshell.execDetached(["sh", "-c", "sleep 0.15; exec \"$0\" --fill \"$1\"", root.pluginDir + "bin/omasizer", opened])
+      }
       // movewindowv2 gives the address without its 0x, the workspace id and its name.
       // A window back from the dock settles into its workspace's layout once Omarchy's
       // floating mode and the dock have finished with it: they float, focus and raise it.
