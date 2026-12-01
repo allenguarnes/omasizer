@@ -9,6 +9,7 @@
 #   omasizer --restore [window-address]
 #   omasizer --settle <window-address>
 #   omasizer --fill <window-address>
+#   omasizer --cycle <next|prev> [window-address]
 #   omasizer --forget <window-address>
 # A size is in logical pixels; the center and clamp settings come from OmaSizer's
 # entry in ~/.config/omarchy/shell.json. A zone is a rectangle given as fractions
@@ -38,6 +39,14 @@
 # are left be. It takes no focus, swaps nothing and moves no other window.
 # --fill is the same for a window that has just opened, but only into a free zone: with
 # every zone taken, the new window stays where it opened.
+#
+# When a layout runs out of zones (reflow, or a window back from the dock with none free),
+# the overflow setting decides what happens to the window left over: "stack" puts it in
+# the nearest zone over the window there; "cascade" puts it there one step lower, a
+# titlebar and its borders, with the same bottom, so the title of every window behind
+# shows; "minimize" sends it to the dock, or, for a window back from the dock, sends the
+# window in its zone there instead. --cycle brings the next (or previous) window sharing
+# the focused window's zone to the front; cascading, the zone restacks with it lowest.
 #
 # --span places the window across zones <first> to <last> of the layout (indices
 # from 0): it fills the smallest rectangle holding both. --grow keeps the zone the
@@ -71,6 +80,7 @@ usage() {
   echo "       omasizer --restore [window-address]" >&2
   echo "       omasizer --settle <window-address>" >&2
   echo "       omasizer --fill <window-address>" >&2
+  echo "       omasizer --cycle <next|prev> [window-address]" >&2
   echo "       omasizer --forget <window-address>" >&2
   exit 1
 }
@@ -104,6 +114,11 @@ geometry='
   def span_zone($zones; $span): bbox([$zones[$span[0]], $zones[$span[1]]]);
   # Whether a window box fills a frame, give or take rounding.
   def fits($frame; $box): [$frame, $box] | transpose | all(.[0] - .[1] | fabs <= 2);
+  # Whether a window box is in a frame: filling it, or cascaded in it a whole number of steps
+  # lower, with the same sides and bottom.
+  def sits($frame; $box): ($box[0] - $frame[0] | fabs) <= 2 and ($box[2] - $frame[2] | fabs) <= 2
+    and (($box[1] + $box[3]) - ($frame[1] + $frame[3]) | fabs) <= 2 and $box[1] >= $frame[1] - 2
+    and (($box[1] - $frame[1]) / $step | . - round | fabs) * $step <= 2;
   # A remembered layout: an object with its zones and span, or, from 1.3, the zones alone.
   # One noted for another window that had the address is ignored; older ones have no stableId.
   def remembered($id): if type == "array" then { zones: ., span: null }
@@ -144,6 +159,10 @@ elif [[ ${1:-} == --settle || ${1:-} == --fill ]]; then
   address=${2:-}
   [[ $address =~ ^(0x)?[0-9a-f]+$ ]] && (( $# == 2 )) || usage
   address=0x${address#0x}
+elif [[ ${1:-} == --cycle ]]; then
+  mode=cycle
+  direction=${2:-} address=${3:-}
+  [[ $direction =~ ^(next|prev)$ ]] && (( $# <= 3 )) || usage
 elif [[ ${1:-} == --forget ]]; then
   # Hyprland's events give the address without its 0x.
   mode=forget
@@ -168,6 +187,13 @@ else
   [[ $width =~ ^[1-9][0-9]{0,4}$ && $height =~ ^[1-9][0-9]{0,4}$ ]] && (( width <= 16384 && height <= 16384 )) || usage
 fi
 [[ -z $address || $address =~ ^0x[0-9a-f]+$ ]] || usage
+
+# How many cascade steps down its zone a window goes: 0 fills it. A parent run sets it for
+# the windows it moves aside.
+level=0
+if [[ -n ${OMASIZER_SWAPPING:-} && ${OMASIZER_LEVEL:-} =~ ^[0-9]{1,2}$ ]]; then
+  level=$((10#$OMASIZER_LEVEL))
+fi
 
 # One runs at a time: a request that can't start within a second is dropped.
 # A forget waits longer, since dropping it would keep a closed window's notes.
@@ -212,9 +238,10 @@ fi
 [[ -n $client ]] || { echo "omasizer: no window to resize" >&2; exit 1; }
 
 shell_config=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json
-read -r center clamp outer_gap inner_gap swap_zones reflow_windows < <(jq -r 'last(.plugins[]? | select(.id == "omasizer")) // {}
+read -r center clamp outer_gap inner_gap swap_zones reflow_windows overflow < <(jq -r 'last(.plugins[]? | select(.id == "omasizer")) // {}
   | def gap: if type == "number" and . == floor and . >= 0 and . <= 200 then . else "-" end;
-  "\(.center != false) \(.clamp != false) \(.outerGap | gap) \(.innerGap | gap) \(.swap != false) \(.reflow == true)"' "$shell_config" 2>/dev/null || echo "true true - - true false")
+  "\(.center != false) \(.clamp != false) \(.outerGap | gap) \(.innerGap | gap) \(.swap != false) \(.reflow == true) \(
+    if .overflow == "cascade" or .overflow == "minimize" then .overflow else "stack" end)"' "$shell_config" 2>/dev/null || echo "true true - - true false stack")
 # Settling is part of reflow: off, a restored window stays where it comes back.
 [[ $mode != settle || $reflow_windows == true ]] || exit 0
 
@@ -235,19 +262,39 @@ option_numbers() {
   hyprctl getoption "$1" -j 2>/dev/null | jq -r '(.css // .int // 0 | tostring)' || echo 0
 }
 
+border_px=$(option_numbers general:border_size)
+bar_px=$(option_numbers plugin:hyprbars:bar_height)
+[[ $border_px =~ ^[0-9]+$ ]] || border_px=0
+[[ $bar_px =~ ^[0-9]+$ ]] || bar_px=0
+# One step down a cascade: a titlebar and the borders around it (a titlebar's height
+# without titlebars), so the title of the window behind shows above the one in front.
+step=$(( (bar_px > 0 ? bar_px : 28) + 2 * border_px ))
 frame_args=(
   --argjson area "[$area_x, $area_y, $area_w, $area_h]"
   --arg outer "$([[ $outer_gap != - ]] && echo "$outer_gap" || option_numbers general:gaps_out)"
   --arg inner "$([[ $inner_gap != - ]] && jq -n "$inner_gap / 2" || option_numbers general:gaps_in)"
-  --argjson border "$(option_numbers general:border_size)"
-  --argjson bar_height "$(option_numbers plugin:hyprbars:bar_height)"
+  --argjson border "$border_px"
+  --argjson bar_height "$bar_px"
+  --argjson step "$step"
 )
-frame_args+=(--argjson bar "$([[ $titlebar == true ]] && echo "${frame_args[-1]}" || echo 0)")
+frame_args+=(--argjson bar "$([[ $titlebar == true ]] && echo "$bar_px" || echo 0)")
+
+hypr_dispatch() {
+  local lua="$1"
+  shift
+
+  hyprctl dispatch "$lua" >/dev/null 2>&1 || hyprctl dispatch "$@" >/dev/null
+}
+
+# Send a window to the dock, as its titlebar's button does.
+minimize() {
+  omarchy-hyprland-window-minimize "$1" >/dev/null 2>&1 || true
+}
 
 box=$(jq -c '[.at[0], .at[1], .size[0], .size[1]]' <<<"$client")
 
 # Settling: find the workspace's layout and the zone of it to drop the window into.
-settling=""
+settling="" refocus=""
 if [[ $mode == settle ]]; then
   memories=$(jq -c 'if type == "object" then . else {} end' "$memory" 2>/dev/null) || memories='{}'
   clients=$(hyprctl clients -j) || exit 0
@@ -272,8 +319,8 @@ if [[ $mode == settle ]]; then
         | select($memo != null and ($memo.zones | valid_layout) and ($memo.span | type) == "array" and ($memo.span | length) == 2
             and all($memo.span[]; type == "number" and . == floor and . >= 0 and . < ($memo.zones | length)))
         | span_zone($memo.zones; $memo.span) as $rect
-        | select(fits(frame($rect; if $w | tagged("omarchy-floating-workspace") then $bar_height else 0 end); $w | box))
-        | { zones: $memo.zones, rect: $rect, focus: (.focusHistoryID // 1e9) }] as $zoned
+        | select(sits(frame($rect; if $w | tagged("omarchy-floating-workspace") then $bar_height else 0 end); $w | box))
+        | { address, zones: $memo.zones, rect: $rect, focus: (.focusHistoryID // 1e9) }] as $zoned
     | select(($zoned | length) > 0)
     | ($zoned | group_by(.zones) | map({ zones: .[0].zones, count: length, focus: (map(.focus) | min) })
         | sort_by([-.count, .focus]) | .[0].zones) as $zones
@@ -285,10 +332,65 @@ if [[ $mode == settle ]]; then
     | (if ($free | length) > 0 then $free elif $fill then [] else [range($zones | length)] end) as $candidates
     | select(($candidates | length) > 0)
     | ($candidates | min_by([distance($rect; $zones[.]), .])) as $z
-    | "\($zones[$z] | map(tostring) | join(" "))\n\($zones | tojson)\n\([$z, $z] | tojson)"') || exit 0
+    # The windows already in that zone, when it is not free: how deep it goes, or who goes to the dock.
+    | [$zoned[] | select(.zones == $zones) | . as $o | select($zones[$z] | within($o.rect)) | .address] as $under
+    | "\($zones[$z] | map(tostring) | join(" "))\n\($zones | tojson)\n\([$z, $z] | tojson)\n\($under | length)\n\($under | join(" "))"') || exit 0
   [[ -n $target ]] || exit 0
-  { read -r zone_x zone_y zone_w zone_h; read -r layout; read -r span; } <<<"$target"
+  # The last line, the windows in the zone, is empty for a free one.
+  { read -r zone_x zone_y zone_w zone_h; read -r layout; read -r span; read -r depth; read -r under || under=""; } <<<"$target"
   mode=zone settling=1
+  if [[ -n $under && $overflow == cascade && $depth =~ ^[0-9]{1,2}$ ]]; then
+    level=$((10#$depth))
+  elif [[ -n $under && $overflow == minimize ]]; then
+    # It takes the zone, and the windows there go to the dock; minimizing moves focus, so it takes it back.
+    for occupant in $under; do
+      if [[ $occupant =~ ^0x[0-9a-f]+$ ]]; then minimize "$occupant"; fi
+    done
+    refocus=1
+  fi
+fi
+
+# Cycling: the windows sharing the focused window's zone, in a fixed order, bring the next
+# (or previous) to the front. Cascading, the zone restacks: each window one step lower than
+# the one before, the new front window last, lowest and on top.
+if [[ $mode == cycle ]]; then
+  memories=$(jq -c 'if type == "object" then . else {} end' "$memory" 2>/dev/null) || memories='{}'
+  clients=$(hyprctl clients -j) || exit 0
+  cycle=$(jq -rn "${frame_args[@]}" --argjson memories "${memories:-\{\}}" --argjson clients "$clients" --argjson me "$client" \
+    --arg dir "$direction" "$geometry"'
+    def tagged($tag): any(.tags[]?; . == $tag or . == $tag + "*");
+    def box: [.at[0], .at[1], .size[0], .size[1]];
+    # The layout and span a window was placed in, if it still is.
+    def spot: . as $w | ($memories[.address] | remembered($w.stableId | tostring)) as $memo
+      | if $memo != null and ($memo.zones | valid_layout) and ($memo.span | type) == "array" and ($memo.span | length) == 2
+          and all($memo.span[]; type == "number" and . == floor and . >= 0 and . < ($memo.zones | length))
+        then { zones: $memo.zones, span: $memo.span } else null end;
+    ($me | spot) as $mine
+    | select($mine != null)
+    | span_zone($mine.zones; $mine.span) as $rect
+    | [$clients[] | select(.workspace.id == $me.workspace.id and .floating and .fullscreen == 0 and .mapped != false and .hidden != true)
+        | select(spot == $mine and sits(frame($rect; if tagged("omarchy-floating-workspace") then $bar_height else 0 end); box))
+        | { address, id: (.stableId | tostring) }] | sort_by([(.id | length), .id]) as $members
+    | ($members | map(.address) | index($me.address)) as $at
+    | select($at != null and ($members | length) > 1)
+    | ($members | length) as $n
+    | (($at + (if $dir == "next" then 1 else -1 end) + $n) % $n) as $to
+    | "\($mine.zones | tojson)\n\($mine.span | map(tostring) | join(" "))\n\($members[$to].address)\n\([range(1; $n + 1) | $members[($to + .) % $n].address] | join(" "))"') || exit 0
+  [[ -n $cycle ]] || exit 0
+  { read -r cycle_zones; read -r cycle_first cycle_last; read -r front; read -r order; } <<<"$cycle"
+  [[ $front =~ ^0x[0-9a-f]+$ && $cycle_first =~ ^[0-9]{1,2}$ && $cycle_last =~ ^[0-9]{1,2}$ ]] || exit 0
+  if [[ $overflow == cascade ]]; then
+    depth=0
+    for member in $order; do
+      if [[ $member =~ ^0x[0-9a-f]+$ ]]; then
+        OMASIZER_SWAPPING=1 OMASIZER_LEVEL=$depth "$0" --layout "$cycle_zones" --span "$cycle_first" "$cycle_last" "$member" || true
+      fi
+      depth=$((depth + 1))
+    done
+  fi
+  hypr_dispatch "hl.dsp.focus({ window = \"address:$front\" })" focuswindow "address:$front"
+  hypr_dispatch "hl.dsp.window.alter_zorder({ mode = \"top\", window = \"address:$front\" })" alterzorder "top,address:$front"
+  exit 0
 fi
 
 if [[ $mode == move || $mode == grow ]]; then
@@ -417,9 +519,9 @@ if [[ $switched == true ]]; then
       | ($memories[.address] | remembered($w.stableId | tostring)) as $memo
       | (if $memo != null and ($memo.zones | valid_layout) and ($memo.span | type) == "array" and ($memo.span | length) == 2
            and all($memo.span[]; type == "number" and . == floor and . >= 0 and . < ($memo.zones | length))
-         then span_zone($memo.zones; $memo.span) | (if fits(frame(.; $wbar); $box) then . else null end) else null end) as $placed
+         then span_zone($memo.zones; $memo.span) | (if sits(frame(.; $wbar); $box) then . else null end) else null end) as $placed
       | (if $placed != null and $memo.zones == $zones then $placed
-         else first($zones[] | select(fits(frame(.; $wbar); $box))) // null end) as $here
+         else first($zones[] | select(sits(frame(.; $wbar); $box))) // null end) as $here
       | select($here != null or $placed != null or tagged("omarchy-mode-floated"))
       | { address, here: $here,
           rect: [($box[0] - $area[0]) / $area[2], ($box[1] - $area[1]) / $area[3], $box[2] / $area[2], $box[3] / $area[3]] }] as $windows
@@ -428,18 +530,35 @@ if [[ $switched == true ]]; then
     | [$windows[] | select(.here == null)] as $moving
     | pair($moving; $free) as $paired
     | ($paired | map(.address)) as $done
-    | $paired + [$moving[] | select(.address | IN($done[]) | not) | . as $w
-        | ($left | min_by([distance($w.rect; $zones[.]), .])) as $z | select($z != null) | { address, zone: $z }]
-    | .[] | "\(.address) \(.zone)"') || reflow=""
-  while read -r reflow_address reflow_index; do
-    [[ $reflow_address =~ ^0x[0-9a-f]+$ && $reflow_index =~ ^[0-9]{1,2}$ ]] || continue
-    OMASIZER_SWAPPING=1 "$0" --layout "$layout" --span "$reflow_index" "$reflow_index" "$reflow_address" || true
+    | ($paired + [$moving[] | select(.address | IN($done[]) | not) | . as $w
+        | ($left | min_by([distance($w.rect; $zones[.]), .])) as $z | select($z != null) | { address, zone: $z }]) as $all
+    # How deep each goes in its zone: under the windows kept there and those sent there before it.
+    | [$windows[] | select(.here != null) | .here] as $kept
+    | reduce $all[] as $a ({ out: [], depth: {} };
+        ($a.zone | tostring) as $k
+        | (.depth[$k] // ([$kept[] | . as $r | select($zones[$a.zone] | within($r))] | length)) as $n
+        | .out += [$a + { level: $n }] | .depth[$k] = $n + 1)
+    | .out[] | "\(.address) \(.zone) \(.level)"') || reflow=""
+  # One that would share a zone stacks in it, cascades down it, or goes to the dock.
+  while read -r reflow_address reflow_index reflow_level; do
+    [[ $reflow_address =~ ^0x[0-9a-f]+$ && $reflow_index =~ ^[0-9]{1,2}$ && $reflow_level =~ ^[0-9]{1,2}$ ]] || continue
+    if [[ $overflow == minimize && $reflow_level != 0 ]]; then
+      minimize "$reflow_address"
+    else
+      OMASIZER_SWAPPING=1 OMASIZER_LEVEL=$([[ $overflow == cascade ]] && echo "$reflow_level" || echo 0) \
+        "$0" --layout "$layout" --span "$reflow_index" "$reflow_index" "$reflow_address" || true
+    fi
   done <<<"$reflow"
 fi
 
 if [[ $mode == zone ]]; then
   read -r x y width height < <(jq -rn "${frame_args[@]}" --argjson zone "[$zone_x, $zone_y, $zone_w, $zone_h]" \
     "$geometry"' frame($zone) | join(" ")')
+  # Down a cascade the window starts that many steps lower and keeps its bottom, never under 100 px tall.
+  if (( level > 0 )); then
+    (( level * step <= height - 100 )) || level=$(( height > 100 ? (height - 100) / step : 0 ))
+    y=$(( y + level * step )) height=$(( height - level * step ))
+  fi
 elif [[ $mode == size && $clamp == true ]]; then
   # Oversized presets shrink to fit the screen, like KSizer's ClampToArea.
   (( width > area_w )) && width=$area_w
@@ -450,13 +569,6 @@ number='^-?[0-9]+$'
 for value in "$width" "$height" "${x:-0}" "${y:-0}"; do
   [[ $value =~ $number ]] || { echo "omasizer: unexpected geometry" >&2; exit 1; }
 done
-
-hypr_dispatch() {
-  local lua="$1"
-  shift
-
-  hyprctl dispatch "$lua" >/dev/null 2>&1 || hyprctl dispatch "$@" >/dev/null
-}
 
 # Keep each record to windows that are still open, then set or drop this window's.
 # Written whole and renamed into place, so a run killed part-way leaves the old file.
@@ -471,8 +583,10 @@ remember() {
 
 # The window moved aside by a swap keeps out of focus, so a quick second keypress
 # can't act on it; it is floating and not fullscreen, so nothing below needs focus.
-# A settled window keeps whatever focus it came back with.
-[[ -n ${OMASIZER_SWAPPING:-} || -n $settling ]] || hypr_dispatch "hl.dsp.focus({ window = \"$window\" })" focuswindow "$window"
+# A settled window keeps whatever focus it came back with, unless a window went to the dock for it.
+if [[ -z ${OMASIZER_SWAPPING:-} && ( -z $settling || -n $refocus ) ]]; then
+  hypr_dispatch "hl.dsp.focus({ window = \"$window\" })" focuswindow "$window"
+fi
 
 # Named and "unset", so if the window has gone meanwhile no other window is toggled instead.
 # 3 is maximized and fullscreen at once, so both are unset.
@@ -516,6 +630,8 @@ if [[ $mode == size && $center == true ]]; then
 else
   hypr_dispatch "hl.dsp.window.move({ window = \"$window\", x = $x, y = $y })" movewindowpixel exact "$x" "$y,$window"
 fi
+# A window down a cascade goes over the ones above it, so their titles show and its own window does.
+(( level == 0 )) || hypr_dispatch "hl.dsp.window.alter_zorder({ mode = \"top\", window = \"$window\" })" alterzorder "top,$window"
 
 # Note where the window was, unless it is still where OmaSizer last put it: then the
 # place noted before that stands. Where it is now is read back from Hyprland, which

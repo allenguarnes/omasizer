@@ -25,6 +25,7 @@ Column {
   property bool borderClick: true
   property bool swap: true
   property bool reflow: false
+  property string overflow: "stack"
   property string shortcut: ""
   // OmaSizer's service: it registers the shortcut and knows what else is bound.
   property var service: null
@@ -74,7 +75,7 @@ Column {
 
   function trySave() {
     if (root.valid) root.saved({ presets: Presets.sanitize(root.draft), center: root.center, clamp: root.clamp,
-      titlebarClick: root.titlebarClick, borderClick: root.borderClick, swap: root.swap, reflow: root.reflow, shortcut: root.shortcut, moveKeys: root.moveKeys, growKeys: root.growKeys, layouts: root.layouts,
+      titlebarClick: root.titlebarClick, borderClick: root.borderClick, swap: root.swap, reflow: root.reflow, overflow: root.overflow, shortcut: root.shortcut, moveKeys: root.moveKeys, growKeys: root.growKeys, layouts: root.layouts,
       outerGap: Number(root.outerGap), innerGap: Number(root.innerGap) })
   }
 
@@ -94,6 +95,7 @@ Column {
     root.borderClick = settings.borderClick
     root.swap = settings.swap
     root.reflow = settings.reflow
+    root.overflow = settings.overflow
     root.shortcut = settings.shortcut
     root.moveKeys = settings.moveKeys
     root.growKeys = settings.growKeys
@@ -496,6 +498,78 @@ Column {
 
     SwitchRow { key: "swap"; text: root.strings.t("settings.swap") }
     SwitchRow { key: "reflow"; text: root.strings.t("settings.reflow") }
+
+    // What happens to a window a layout has no zone left for. It belongs to the reflow switch
+    // above, which is the only way a window ends up without a zone: indented under it, joined
+    // to it by a rule, and dimmed and out of reach (Tab included) while it is off.
+    Item {
+      width: root.width
+      height: overflowColumn.implicitHeight
+      enabled: root.reflow
+      opacity: enabled ? 1 : 0.4
+
+      Rectangle {
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.leftMargin: Style.space(6)
+        width: Math.max(1, Style.space(2))
+        radius: width / 2
+        color: Commons.Color.menu.text
+        opacity: 0.3
+      }
+
+      Column {
+        id: overflowColumn
+        anchors.left: parent.left
+        anchors.leftMargin: Style.space(20)
+        anchors.right: parent.right
+        spacing: Style.spacing.sm
+
+        Item {
+          width: parent.width
+          height: overflowChoice.height
+
+          Label {
+            anchors.left: parent.left
+            anchors.right: overflowChoice.left
+            anchors.rightMargin: Style.spacing.sm
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.strings.t("settings.overflow")
+            elide: Text.ElideRight
+          }
+
+          ButtonGroup {
+            id: overflowChoice
+            anchors.right: parent.right
+            options: [
+              { value: "stack", label: root.strings.t("settings.overflowStack") },
+              { value: "cascade", label: root.strings.t("settings.overflowCascade") },
+              { value: "minimize", label: root.strings.t("settings.overflowMinimize") }
+            ]
+            value: root.overflow
+            onChanged: function(value) { root.overflow = value }
+          }
+        }
+
+        Label {
+          width: parent.width
+          wrapMode: Text.WordWrap
+          font.pixelSize: Style.font.bodySmall
+          opacity: 0.6
+          text: root.strings.t("settings.overflowHint")
+        }
+      }
+    }
+
+    // Cycling works on any windows sharing a zone, reflow or not.
+    Label {
+      width: parent.width
+      wrapMode: Text.WordWrap
+      font.pixelSize: Style.font.bodySmall
+      opacity: 0.6
+      text: root.strings.t("settings.cycleHint")
+    }
 
     SectionTitle {
       topPadding: Style.space(10)
