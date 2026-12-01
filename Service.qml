@@ -188,9 +188,6 @@ Item {
     onExited: if (root.registerAgain) root.register()
   }
 
-  // Turning OmaSizer off, or the shell going away, takes its keys and right-click hook
-  // with it; Hyprland would otherwise keep them until its config reloads.
-  // It calls the hook already loaded, so it works even when the plugin's files are already gone.
   // Windows minimized before the shell started are known from the start.
   Process {
     running: true
@@ -211,6 +208,9 @@ Item {
     }
   }
 
+  // Turning OmaSizer off, or the shell going away, takes its keys and right-click hook
+  // with it; Hyprland would otherwise keep them until its config reloads.
+  // It calls the hook already loaded, so it works even when the plugin's files are already gone.
   Component.onDestruction: {
     Quickshell.execDetached(["timeout", "-k", "1", "2", "hyprctl", "eval",
       "if omasizer_unregister then omasizer_unregister(\"" + root.owner + "\") end"])
