@@ -8,6 +8,7 @@
 #   omasizer --grow <left|right|up|down> <layouts-json> [window-address]
 #   omasizer --restore [window-address]
 #   omasizer --settle <window-address>
+#   omasizer --fill <window-address>
 #   omasizer --forget <window-address>
 # A size is in logical pixels; the center and clamp settings come from OmaSizer's
 # entry in ~/.config/omarchy/shell.json. A zone is a rectangle given as fractions
@@ -35,6 +36,8 @@
 # takes the free zone of it nearest where it is, or, with none free, shares the nearest
 # zone. A workspace with no window in a zone, a dialog, and an app that floats on its own
 # are left be. It takes no focus, swaps nothing and moves no other window.
+# --fill is the same for a window that has just opened, but only into a free zone: with
+# every zone taken, the new window stays where it opened.
 #
 # --span places the window across zones <first> to <last> of the layout (indices
 # from 0): it fills the smallest rectangle holding both. --grow keeps the zone the
@@ -67,6 +70,7 @@ usage() {
   echo "       omasizer --grow <left|right|up|down> <layouts-json> [window-address]" >&2
   echo "       omasizer --restore [window-address]" >&2
   echo "       omasizer --settle <window-address>" >&2
+  echo "       omasizer --fill <window-address>" >&2
   echo "       omasizer --forget <window-address>" >&2
   exit 1
 }
@@ -133,8 +137,9 @@ elif [[ ${1:-} == --restore ]]; then
   mode=restore
   address=${2:-}
   (( $# <= 2 )) || usage
-elif [[ ${1:-} == --settle ]]; then
+elif [[ ${1:-} == --settle || ${1:-} == --fill ]]; then
   # Hyprland's events give the address without its 0x.
+  fill=$([[ $1 == --fill ]] && echo true || echo false)
   mode=settle
   address=${2:-}
   [[ $address =~ ^(0x)?[0-9a-f]+$ ]] && (( $# == 2 )) || usage
@@ -246,7 +251,8 @@ settling=""
 if [[ $mode == settle ]]; then
   memories=$(jq -c 'if type == "object" then . else {} end' "$memory" 2>/dev/null) || memories='{}'
   clients=$(hyprctl clients -j) || exit 0
-  target=$(jq -rn "${frame_args[@]}" --argjson memories "${memories:-\{\}}" --argjson clients "$clients" --argjson me "$client" "$geometry"'
+  target=$(jq -rn "${frame_args[@]}" --argjson memories "${memories:-\{\}}" --argjson clients "$clients" --argjson me "$client" \
+    --argjson fill "$fill" "$geometry"'
     def middle: [.[0] + .[2] / 2, .[1] + .[3] / 2];
     def within($rect): middle as [$x, $y]
       | $x > $rect[0] and $x < $rect[0] + $rect[2] and $y > $rect[1] and $y < $rect[1] + $rect[3];
@@ -275,8 +281,10 @@ if [[ $mode == settle ]]; then
     | ($me | box) as $b
     | [($b[0] - $area[0]) / $area[2], ($b[1] - $area[1]) / $area[3], $b[2] / $area[2], $b[3] / $area[3]] as $rect
     | [range($zones | length) as $i | select(any($taken[]; . as $t | $zones[$i] | within($t)) | not) | $i] as $free
-    | (if ($free | length) > 0 then $free else [range($zones | length)] end
-        | min_by([distance($rect; $zones[.]), .])) as $z
+    # With no zone free, a window back from the dock shares the nearest one; a new one stays.
+    | (if ($free | length) > 0 then $free elif $fill then [] else [range($zones | length)] end) as $candidates
+    | select(($candidates | length) > 0)
+    | ($candidates | min_by([distance($rect; $zones[.]), .])) as $z
     | "\($zones[$z] | map(tostring) | join(" "))\n\($zones | tojson)\n\([$z, $z] | tojson)"') || exit 0
   [[ -n $target ]] || exit 0
   { read -r zone_x zone_y zone_w zone_h; read -r layout; read -r span; } <<<"$target"
