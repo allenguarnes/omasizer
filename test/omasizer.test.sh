@@ -251,7 +251,12 @@ AT=100,100 SIZE=300,300 expect_moved $'0x123 resize 619,1120\n0x123 move 650,68\
 export CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120 1 floated),$(win 0x999 9 69 941 1120 1 floated)]"
 echo "{$(note 0xdef "$halves" 1)}" >"$tmp/omasizer-layouts.json"
 AT=12,68 SIZE=941,1120 expect_moved $'0xdef resize 624,1120\n0xdef move 1284,68\n0x999 resize 619,1120\n0x999 move 650,68\n0xabc resize 624,1120\n0xabc move 12,68' --layout "$thirds" --span 0 0
-# Moving within the layout it is already on reflows nothing.
+# Picked again from the menu, the layout the window is already on is applied again: a
+# window dragged out of its zone comes back into the free one.
+export CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 400 300 900 700 1 floated)]"
+echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note 0xdef "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+AT=12,68 SIZE=941,1120 expect_moved $'0xdef resize 941,1120\n0xdef move 967,68\n0xabc resize 941,1120\n0xabc move 12,68' --layout "$halves" --span 0 0
+# An arrow key moving within the layout it is already on reflows nothing.
 export CLIENTS="[$(win 0xabc 12 68 624 1120),$(win 0x999 300 300 500 400 1 floated)]"
 echo '{"0xabc":{"zones":'"$thirds"',"span":[0,0],"stableId":"18000012"}}' >"$tmp/omasizer-layouts.json"
 AT=12,68 SIZE=624,1120 expect_moved $'0xabc resize 619,1120\n0xabc move 650,68' --move right "$tspec"

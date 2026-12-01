@@ -294,7 +294,7 @@ minimize() {
 box=$(jq -c '[.at[0], .at[1], .size[0], .size[1]]' <<<"$client")
 
 # Settling: find the workspace's layout and the zone of it to drop the window into.
-settling="" refocus=""
+settling="" refocus="" arrowed=""
 if [[ $mode == settle ]]; then
   memories=$(jq -c 'if type == "object" then . else {} end' "$memory" 2>/dev/null) || memories='{}'
   clients=$(hyprctl clients -j) || exit 0
@@ -443,7 +443,7 @@ if [[ $mode == move || $mode == grow ]]; then
     | "\(span_zone($zones; $step.to) | map(tostring) | join(" "))\n\($zones | tojson)\n\($step.to | tojson)\n\($step.trail | tojson)"')
   [[ -n $target ]] || exit 0
   { read -r zone_x zone_y zone_w zone_h; read -r layout; read -r span; read -r trail; } <<<"$target"
-  mode=zone
+  mode=zone arrowed=1
 fi
 
 if [[ $mode == restore ]]; then
@@ -480,8 +480,9 @@ if [[ $mode == zone && -n $layout && $swap_zones == true && -z ${OMASIZER_SWAPPI
   fi
 fi
 
-# Placed in a zone of a layout it wasn't on, with reflow on: the other windows on this
-# workspace follow it into the layout. That is every window in a zone of another layout
+# Placed in a zone of a layout from the menu (or --layout), or moved by the arrow keys into
+# a layout it wasn't on, with reflow on: the other windows on this workspace follow it into
+# the layout. That is every window in a zone of another layout
 # (the span it remembers, which it still fills), and every window Omarchy's floating
 # mode floated, placed or not; dialogs and apps that float on their own are left be.
 # A window already in a zone of this layout keeps it. A zone counts as taken when its
@@ -489,12 +490,18 @@ fi
 # Each moving window takes the free zone nearest it, closest pair first; the ones left
 # over share the nearest zone this window didn't take. They move like a swapped window:
 # before this one, so focus ends here, and without swapping or reflowing themselves.
-# Moving within the layout it is already on (the arrow keys, mostly) reflows nothing.
+# Picking a layout is asking for it, so the menu always reflows, also into the layout the
+# window is already on: a window dragged out of its zone comes back. An arrow key only
+# nudges the window, so within the layout it is on it reflows nothing.
 switched=false
 if [[ $mode == zone && -n $layout && $reflow_windows == true && -z ${OMASIZER_SWAPPING:-} && -z $settling ]]; then
   memories=$(jq -c 'if type == "object" then . else {} end' "$memory" 2>/dev/null) || memories='{}'
-  switched=$(jq -rn --argjson memories "${memories:-\{\}}" --argjson zones "$layout" --arg a "$address" --arg id "$stable_id" \
-    "$geometry"' ($memories[$a] | remembered($id) | .zones?) != $zones') || switched=false
+  if [[ -z $arrowed ]]; then
+    switched=true
+  else
+    switched=$(jq -rn --argjson memories "${memories:-\{\}}" --argjson zones "$layout" --arg a "$address" --arg id "$stable_id" \
+      "$geometry"' ($memories[$a] | remembered($id) | .zones?) != $zones') || switched=false
+  fi
 fi
 if [[ $switched == true ]]; then
   others=$(hyprctl clients -j | jq -c --arg a "$address" --argjson ws "$(jq '.workspace.id // null' <<<"$client")" '
