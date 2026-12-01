@@ -118,9 +118,12 @@ Item {
     var shortcut = holder ? "" : wanted
     var move = moveHolder ? "" : wantedMove
     var grow = growHolder ? "" : wantedGrow
+    // Page Up and Page Down go with the move modifiers, unless something else has them.
+    var cycle = move && !Presets.cycleConflict(root.binds, move) ? move : ""
     if (!/^[A-Za-z0-9_\/.\-]+$/.test(hook) || (shortcut !== "" && Presets.normalizeShortcut(shortcut) !== shortcut)
         || (move !== "" && Presets.normalizeModifiers(move) !== move)
-        || (grow !== "" && Presets.normalizeModifiers(grow) !== grow)) {
+        || (grow !== "" && Presets.normalizeModifiers(grow) !== grow)
+        || (cycle !== "" && Presets.normalizeModifiers(cycle) !== cycle)) {
       console.warn("omasizer: refusing to load the Hyprland hook from", hook)
       return
     }
@@ -128,7 +131,8 @@ Item {
     var reset = root.reloaded ? "omasizer_state = nil omasizer_mouse = nil " : ""
     root.reloaded = false
     hookLoader.command = ["timeout", "-k", "1", "2", "hyprctl", "eval", reset + "omasizer_unload = nil omasizer_owner = \"" + root.owner + "\" omasizer_shortcut = \"" + shortcut
-      + "\" omasizer_clicks = " + clicks + " omasizer_move = \"" + move + "\" omasizer_grow = \"" + grow + "\" dofile(\"" + hook + "\")"]
+      + "\" omasizer_clicks = " + clicks + " omasizer_move = \"" + move + "\" omasizer_grow = \"" + grow
+      + "\" omasizer_cycle = \"" + cycle + "\" dofile(\"" + hook + "\")"]
     hookLoader.running = true
   }
 

@@ -193,7 +193,9 @@ AT=12,68 SIZE=1896,1120 expect "$right" --move right '{"layouts":['"$whole"'],"s
 moved() {
   : >"$LOG"
   "$root/bin/omasizer" "$@"
-  sed -nE 's/^hl\.dsp\.window\.(resize|move)\(\{ window = "address:(0x[0-9a-f]+)", x = (-?[0-9]+), y = (-?[0-9]+) \}\)$/\2 \1 \3,\4/p' "$LOG"
+  sed -nE -e 's/^hl\.dsp\.window\.(resize|move)\(\{ window = "address:(0x[0-9a-f]+)", x = (-?[0-9]+), y = (-?[0-9]+) \}\)$/\2 \1 \3,\4/p' \
+    -e 's/^hl\.dsp\.window\.alter_zorder\(\{ mode = "top", window = "address:(0x[0-9a-f]+)" \}\)$/\1 raise/p' \
+    -e 's/^minimize (0x[0-9a-f]+)$/\1 minimize/p' "$LOG"
 }
 expect_moved() {
   local got
@@ -298,6 +300,50 @@ rm "$tmp/omarchy/shell.json"
 expect_moved "" --fill 0x999
 reflow_on
 expect_moved $'0x999 resize 941,1120\n0x999 move 967,68' --fill 0x999
+
+# When zones run out: the window left over stacks (above), cascades one titlebar and its
+# borders (34 px) lower per window above it, raised, or goes to the dock. The dock's helper is
+# stubbed: it notes the window it was given.
+printf '#!/bin/bash\necho "minimize $1" >>"$LOG"\n' >"$tmp/omarchy-hyprland-window-minimize"
+chmod +x "$tmp/omarchy-hyprland-window-minimize"
+overflow() { echo '{"plugins":[{"id":"omasizer","reflow":true,"overflow":"'"$1"'"}]}' >"$tmp/omarchy/shell.json"; }
+export CLIENTS="[$(win 0xabc 12 68 624 1120),$(win 0xdef 650 68 619 1120),$(win 0x123 1284 68 624 1120)]"
+echo "{$(note 0xdef "$thirds" 1),$(note 0x123 "$thirds" 2)}" >"$tmp/omasizer-layouts.json"
+overflow cascade
+AT=12,68 SIZE=624,1120 expect_moved $'0x123 resize 941,1120\n0x123 move 967,68\n0xdef resize 941,1086\n0xdef move 967,102\n0xdef raise\n0xabc resize 941,1120\n0xabc move 12,68' --layout "$halves" --span 0 0
+echo "{$(note 0xdef "$thirds" 1),$(note 0x123 "$thirds" 2)}" >"$tmp/omasizer-layouts.json"
+overflow minimize
+AT=12,68 SIZE=624,1120 expect_moved $'0x123 resize 941,1120\n0x123 move 967,68\n0xdef minimize\n0xabc resize 941,1120\n0xabc move 12,68' --layout "$halves" --span 0 0
+# Back from the dock with no zone free: it cascades under the windows there, a cascaded one
+# counting too, or takes the zone and sends its window to the dock, and takes focus back.
+export CLIENTS="[$(win 0xdef 12 68 941 1120),$(win 0x456 967 68 941 1120),$(win 0x999 1500 300 400 400 1 floated)]"
+echo "{$(note 0xdef "$halves" 0),$(note 0x456 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+overflow cascade
+expect_moved $'0x999 resize 941,1086\n0x999 move 967,102\n0x999 raise' --settle 0x999
+export CLIENTS="[$(win 0xdef 12 68 941 1120),$(win 0x456 967 68 941 1120),$(win 0x777 967 102 941 1086),$(win 0x999 1500 300 400 400 1 floated)]"
+echo "{$(note 0xdef "$halves" 0),$(note 0x456 "$halves" 1),$(note 0x777 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+expect_moved $'0x999 resize 941,1052\n0x999 move 967,136\n0x999 raise' --settle 0x999
+export CLIENTS="[$(win 0xdef 12 68 941 1120),$(win 0x456 967 68 941 1120),$(win 0x999 1500 300 400 400 1 floated)]"
+echo "{$(note 0xdef "$halves" 0),$(note 0x456 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+overflow minimize
+expect_moved $'0x456 minimize\n0x999 resize 941,1120\n0x999 move 967,68' --settle 0x999
+grep -q 'hl.dsp.focus({ window = "address:0x999" })' "$LOG" || { echo "settle didn't take focus back" >&2; exit 1; }
+# A new window still only fills a free zone, whatever the setting.
+expect_moved "" --fill 0x999
+
+# Cycling a zone: its windows in a fixed order, the next or previous to the front. Cascading,
+# the zone restacks with the new front window lowest; otherwise it is focused and raised.
+export CLIENTS="[$(win 0xabc 967 68 941 1120 | jq -c '.stableId = "18000012"'),$(win 0x123 967 102 941 1086),$(win 0xdef 967 136 941 1052),$(win 0x456 12 68 941 1120)]"
+echo '{"0xabc":{"zones":'"$halves"',"span":[1,1],"stableId":"18000012"},'"$(note 0x123 "$halves" 1),$(note 0xdef "$halves" 1),$(note 0x456 "$halves" 0)}" >"$tmp/omasizer-layouts.json"
+overflow stack
+AT=967,68 SIZE=941,1120 expect_moved '0x123 raise' --cycle next
+grep -q 'hl.dsp.focus({ window = "address:0x123" })' "$LOG" || { echo "cycle didn't focus the next window" >&2; exit 1; }
+AT=967,68 SIZE=941,1120 expect_moved '0xdef raise' --cycle prev
+overflow cascade
+AT=967,68 SIZE=941,1120 expect_moved $'0xdef resize 941,1120\n0xdef move 967,68\n0xabc resize 941,1086\n0xabc move 967,102\n0xabc raise\n0x123 resize 941,1052\n0x123 move 967,136\n0x123 raise\n0x123 raise' --cycle next
+# A window alone in its zone, or in no zone, has nothing to cycle.
+AT=12,68 SIZE=941,1120 expect_moved "" --cycle next 0x456
+CLIENTS="[$(win 0xabc 300 300 500 400 | jq -c '.stableId = "18000012"'),$(win 0x123 967 102 941 1086)]" AT=300,300 SIZE=500,400 expect_moved "" --cycle next
 rm "$tmp/omarchy/shell.json" "$tmp/omasizer-layouts.json" "$tmp/omasizer-restore.json"
 unset CLIENTS
 
@@ -395,7 +441,7 @@ rm -f "$tmp/omasizer-restore.json" "$tmp/omasizer-layouts.json"
 for args in "0 600" "--zone 0 0 1.5 1" "--zone 0 0 x 1" "--zone 0 0 1" "--move left" "--move sideways $spec" \
   '--move left {"layouts":[],"starred":0}' "--move left {\"layouts\":[$halves],\"starred\":1}" "--layout [[0,0,2,1]] --zone 0 0 1 1" "--layout $halves 800 600" \
   "--layout $halves --span 0 2" "--layout $halves --span x 1" "--layout $halves --span 0" "--span 0 1" "--grow left" \
-  "--grow sideways $spec" "--restore 0xabc extra" "--restore window" "800 600 window" "--settle" "--settle window" "--settle abc extra" "--fill" "--fill window" "--fill abc extra" "--forget" "--forget window" "--forget 0x" "--forget abc extra"; do
+  "--grow sideways $spec" "--restore 0xabc extra" "--restore window" "800 600 window" "--settle" "--settle window" "--settle abc extra" "--fill" "--fill window" "--fill abc extra" "--cycle" "--cycle sideways" "--cycle next 0xabc extra" "--forget" "--forget window" "--forget 0x" "--forget abc extra"; do
   if "$root/bin/omasizer" $args 2>/dev/null; then echo "accepted: $args" >&2; exit 1; fi
 done
 

@@ -120,6 +120,26 @@ register_grow("", "")
 assert(register_grow("SUPER + CTRL", "SUPER + CTRL") == "bind SUPER + CTRL + DOWN, bind SUPER + CTRL + LEFT, bind SUPER + CTRL + RIGHT, bind SUPER + CTRL + UP")
 register_grow("", "")
 
+-- Page Up and Page Down cycle a zone's windows: bound with the modifiers given, swapped and
+-- dropped on their own, and taken away on unregistering.
+local function register_cycle(cycle)
+  calls = {}
+  M.register("SUPER + O", nil, "", nil, "", cycle)
+  table.sort(calls)
+  return table.concat(calls, ", ")
+end
+assert(register_cycle("SUPER + CTRL + ALT") == "bind SUPER + CTRL + ALT + Next, bind SUPER + CTRL + ALT + Prior")
+assert(register_cycle("SUPER + CTRL + ALT") == "")
+assert(register_cycle("SUPER + ALT") == "bind SUPER + ALT + Next, bind SUPER + ALT + Prior, unbind SUPER + CTRL + ALT + Next, unbind SUPER + CTRL + ALT + Prior")
+assert(register_cycle("") == "unbind SUPER + ALT + Next, unbind SUPER + ALT + Prior")
+register_cycle("SUPER + ALT")
+_G.omasizer_state.owner = "cycler"
+calls = {}
+M.unregister("cycler")
+assert(table.concat(calls, ","):find("unbind SUPER %+ ALT %+ Prior") and table.concat(calls, ","):find("unbind SUPER %+ ALT %+ Next"))
+_G.omasizer_state, _G.omasizer_mouse = nil, nil
+M.register("SUPER + O", nil, "")
+
 -- Old keys go before new ones are bound, so a shortcut that was an old arrow key survives the change.
 register("SUPER + O", "SUPER + SHIFT")
 calls = {}

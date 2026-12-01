@@ -1,6 +1,6 @@
 // OmaSizer's settings live in its entry in ~/.config/omarchy/shell.json:
 // { "id": "omasizer", "presets": [{ label, width, height }], "center": true, "clamp": true,
-//   "titlebarClick": true, "borderClick": true, "swap": true, "reflow": false,
+//   "titlebarClick": true, "borderClick": true, "swap": true, "reflow": false, "overflow": "stack",
 //   "layouts": [{ name, zones: [[x, y, width, height], ...], starred }],
 //   "outerGap": 10, "innerGap": 10, "shortcut": "SUPER + ALT + Z", "moveKeys": "SUPER + CTRL + ALT",
 //   "growKeys": "SUPER + CTRL + ALT + SHIFT" }
@@ -49,6 +49,13 @@ var DEFAULT_SHORTCUT = "SUPER + ALT + Z"
 var BIND_DESCRIPTION = "OmaSizer: open the menu"
 var MOVE_DESCRIPTION = "OmaSizer: move between zones"
 var GROW_DESCRIPTION = "OmaSizer: grow across zones"
+var CYCLE_DESCRIPTION = "OmaSizer: cycle windows in a zone"
+// What happens to a window a layout has no zone left for: it stacks in the nearest zone,
+// cascades down it with every title showing, or goes to the dock.
+var OVERFLOW = ["stack", "cascade", "minimize"]
+// Page Up and Page Down, with the move modifiers, cycle the windows sharing a zone. Hyprland
+// reports a key by the name it was bound with, so either name can be in use.
+var CYCLE_KEYS = [["PRIOR", "PAGE_UP"], ["NEXT", "PAGE_DOWN"]]
 // The modifiers that, with an arrow key, move the focused window to the next zone
 // of its layout: "" for none. The service binds all four arrows with them.
 var DEFAULT_MOVE_KEYS = "SUPER + CTRL + ALT"
@@ -109,8 +116,23 @@ function bindConflict(binds, shortcut) {
   for (var i = 0; i < binds.length; i++) {
     var b = binds[i] || {}
     if (b.mouse || b.submap || b.description === BIND_DESCRIPTION || b.description === MOVE_DESCRIPTION
-        || b.description === GROW_DESCRIPTION) continue
+        || b.description === GROW_DESCRIPTION || b.description === CYCLE_DESCRIPTION) continue
     if (Number(b.modmask) === mask && String(b.key).toUpperCase() === key)
+      return String(b.description || [b.dispatcher, b.arg].filter(Boolean).join(" ") || "another shortcut").slice(0, 80)
+  }
+  return null
+}
+
+// What already uses Page Up or Page Down with `modifiers`, or null when both are free.
+function cycleConflict(binds, modifiers) {
+  var combo = modifiers ? normalizeModifiers(modifiers) : null
+  if (!combo || !Array.isArray(binds)) return null
+  var mask = combo.split(" + ").reduce(function(sum, m) { return sum + MODIFIER_MASKS[m] }, 0)
+  for (var i = 0; i < binds.length; i++) {
+    var b = binds[i] || {}
+    if (b.mouse || b.submap || b.description === CYCLE_DESCRIPTION || Number(b.modmask) !== mask) continue
+    var key = String(b.key).toUpperCase()
+    if (CYCLE_KEYS.some(function(names) { return names.indexOf(key) >= 0 }))
       return String(b.description || [b.dispatcher, b.arg].filter(Boolean).join(" ") || "another shortcut").slice(0, 80)
   }
   return null
@@ -283,6 +305,7 @@ function fromShellConfig(text) {
     swap: entry.swap !== false,
     // Off unless turned on: placing a window from a layout moves no other window.
     reflow: entry.reflow === true,
+    overflow: OVERFLOW.indexOf(entry.overflow) >= 0 ? entry.overflow : "stack",
     layouts: Array.isArray(entry.layouts) ? sanitizeLayouts(entry.layouts) : defaultLayouts(),
     shortcut: entry.shortcut === "" ? "" : normalizeShortcut(entry.shortcut) || DEFAULT_SHORTCUT,
     moveKeys: entry.moveKeys === "" ? "" : normalizeModifiers(entry.moveKeys) || DEFAULT_MOVE_KEYS,

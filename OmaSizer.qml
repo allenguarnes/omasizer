@@ -82,6 +82,14 @@ Item {
     var payload = ({})
     try { payload = JSON.parse(payloadJson || "{}") || ({}) } catch (e) { payload = ({}) }
 
+    // Page Up and Page Down send { cycle: "prev" | "next" }: the focused window's zone shows its next window.
+    if (["next", "prev"].indexOf(payload.cycle) >= 0) {
+      if (root.opened) return
+      root.dismiss()
+      Quickshell.execDetached([root.pluginDir + "bin/omasizer", "--cycle", payload.cycle])
+      return
+    }
+
     var arrow = ["left", "right", "up", "down"].indexOf(payload.move) >= 0 ? "move"
       : ["left", "right", "up", "down"].indexOf(payload.grow) >= 0 ? "grow" : ""
     if (arrow) {

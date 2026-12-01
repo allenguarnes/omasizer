@@ -24,6 +24,9 @@ M.MOVE_DESCRIPTION = "OmaSizer: move between zones"
 M.DEFAULT_GROW = "SUPER + CTRL + ALT + SHIFT"
 M.GROW_DESCRIPTION = "OmaSizer: grow across zones"
 M.ARROWS = { LEFT = "left", RIGHT = "right", UP = "up", DOWN = "down" }
+M.CYCLE_DESCRIPTION = "OmaSizer: cycle windows in a zone"
+-- Page Up and Page Down, by the names Hyprland binds them with.
+M.CYCLE_KEYS = { Prior = "prev", Next = "next" }
 
 local WORKSPACE_TAG = "omarchy-floating-workspace" -- windows Omarchy's floating mode gives titlebars
 
@@ -205,6 +208,21 @@ local function bind_arrows(modifiers, action, description)
   end
 end
 
+local function bind_cycle(modifiers)
+  for key, direction in pairs(M.CYCLE_KEYS) do
+    hl.bind(modifiers .. " + " .. key, hl.dsp.exec_cmd("omarchy-shell shell summon omasizer '{\"cycle\":\"" .. direction .. "\"}'"),
+      { description = M.CYCLE_DESCRIPTION })
+  end
+end
+
+local function unbind_cycle(modifiers)
+  if modifiers and modifiers ~= "" then
+    for key in pairs(M.CYCLE_KEYS) do
+      hl.unbind(modifiers .. " + " .. key)
+    end
+  end
+end
+
 local function unbind_arrows(modifiers)
   if modifiers and modifiers ~= "" then
     for key in pairs(M.ARROWS) do
@@ -213,7 +231,7 @@ local function unbind_arrows(modifiers)
   end
 end
 
-function M.register(shortcut, clicks, move, owner, grow)
+function M.register(shortcut, clicks, move, owner, grow, cycle)
   local state = _G.omasizer_state or {}
   _G.omasizer_state = state
   state.clicks = clicks
@@ -234,11 +252,14 @@ function M.register(shortcut, clicks, move, owner, grow)
   -- Only keys this file bound are ever unbound; the service never passes one that is in use.
   move = move or ""
   grow = grow or ""
+  -- The modifiers for Page Up and Page Down: the move modifiers, or "" when something else has those keys.
+  cycle = cycle or ""
   -- The same modifiers can't do both: moving keeps them.
   if grow == move then
     grow = ""
   end
   local new_shortcut, new_move, new_grow = state.shortcut ~= shortcut, state.move ~= move, state.grow ~= grow
+  local new_cycle = state.cycle ~= cycle
   if new_shortcut and state.shortcut and state.shortcut ~= "" then
     hl.unbind(state.shortcut)
   end
@@ -247,6 +268,9 @@ function M.register(shortcut, clicks, move, owner, grow)
   end
   if new_grow then
     unbind_arrows(state.grow)
+  end
+  if new_cycle then
+    unbind_cycle(state.cycle)
   end
   if new_shortcut then
     if shortcut ~= "" then
@@ -266,6 +290,12 @@ function M.register(shortcut, clicks, move, owner, grow)
       bind_arrows(grow, "grow", M.GROW_DESCRIPTION)
     end
     state.grow = grow
+  end
+  if new_cycle then
+    if cycle ~= "" then
+      bind_cycle(cycle)
+    end
+    state.cycle = cycle
   end
 end
 
@@ -289,6 +319,7 @@ function M.unregister(owner)
   end
   unbind_arrows(state.move)
   unbind_arrows(state.grow)
+  unbind_cycle(state.cycle)
   _G.omasizer_state = nil
 end
 
@@ -309,7 +340,11 @@ elseif hl and hl.bind then
   if grow == nil then
     grow = M.DEFAULT_GROW
   end
-  M.register(shortcut, _G.omasizer_clicks, move, _G.omasizer_owner, grow)
+  local cycle = _G.omasizer_cycle
+  if cycle == nil then
+    cycle = move
+  end
+  M.register(shortcut, _G.omasizer_clicks, move, _G.omasizer_owner, grow, cycle)
 end
 
 return M
