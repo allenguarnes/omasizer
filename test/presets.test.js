@@ -14,6 +14,7 @@ for (const config of ["not json", {}, { plugins: [{ id: "other", presets: [] }] 
   assert.strictEqual(settings.titlebarClick, true)
   assert.strictEqual(settings.borderClick, true)
   assert.strictEqual(settings.swap, true)
+  assert.strictEqual(settings.reflow, false)
   assert.strictEqual(settings.layouts.length, 9)
   assert.strictEqual(settings.outerGap, null)
   assert.strictEqual(settings.innerGap, null)
@@ -41,11 +42,13 @@ assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", layouts: [
 assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", layouts: [] }] }).layouts, [])
 
 // A saved entry wins, with invalid presets dropped and an empty list kept empty.
-assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", center: false, clamp: false, titlebarClick: false, borderClick: false, swap: false, presets: [
+assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", center: false, clamp: false, titlebarClick: false, borderClick: false, swap: false, reflow: true, presets: [
   { width: 800, height: 600 }, { width: "x", height: 1 }, { width: -5, height: 5 }, { width: 1.5, height: 2 },
   { width: 20000, height: 5 }, { label: "Big", width: "1920", height: 1080 }
-] }] }), { presets: [{ label: "", width: 800, height: 600 }, { label: "Big", width: 1920, height: 1080 }], center: false, clamp: false, titlebarClick: false, borderClick: false, swap: false, layouts: read({}).layouts, outerGap: null, innerGap: null, shortcut: "SUPER + ALT + Z", moveKeys: "SUPER + CTRL + ALT", growKeys: "SUPER + CTRL + ALT + SHIFT" })
+] }] }), { presets: [{ label: "", width: 800, height: 600 }, { label: "Big", width: 1920, height: 1080 }], center: false, clamp: false, titlebarClick: false, borderClick: false, swap: false, reflow: true, layouts: read({}).layouts, outerGap: null, innerGap: null, shortcut: "SUPER + ALT + Z", moveKeys: "SUPER + CTRL + ALT", growKeys: "SUPER + CTRL + ALT + SHIFT" })
 assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", presets: [] }] }).presets, [])
+// Reflow is on only when saved as true.
+for (const value of [1, "true", null, false]) assert.strictEqual(read({ plugins: [{ id: "omasizer", reflow: value }] }).reflow, false, String(value))
 assert.strictEqual(plain(ctx.sanitize(Array(80).fill({ width: 1, height: 1 }))).length, 50)
 
 // Editing: moves and edges snap to 24ths and stay on screen; zones keep a minimum size.

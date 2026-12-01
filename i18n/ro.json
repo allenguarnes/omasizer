@@ -57,6 +57,7 @@
   "settings.moveTaken": "O săgeată cu aceștia e deja folosită de „%1”. OmaSizer nu le atinge; alege alte taste.",
   "settings.moveHint": "Mută fereastra activă în zona următoare a aranjării din care a fost plasată sau a aranjării marcate cu stea. Dă clic pe câmp, ține modificatorii și eliberează; Backspace o dezactivează.",
   "settings.swap": "Schimbă cu o fereastră aflată deja în zonă",
+  "settings.reflow": "Încadrează celelalte ferestre în noua aranjare",
   "restore": "Restabilește",
   "spanHint": "Trageți sau Shift + săgeți pentru a acoperi mai multe zone",
   "settings.growHint": "Extinde fereastra activă în zona următoare și păstrează zona de început; săgeata opusă o micșorează la loc. Backspace o dezactivează.",

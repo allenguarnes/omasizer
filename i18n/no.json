@@ -57,6 +57,7 @@
   "settings.moveTaken": "En pil med disse er allerede brukt av «%1». OmaSizer lar dem være; velg andre taster.",
   "settings.moveHint": "Flytter det fokuserte vinduet til neste sone i oppsettet det ble plassert fra, eller i det stjernemerkede oppsettet. Klikk feltet, hold modifikatorene og slipp; Backspace slår det av.",
   "settings.swap": "Bytt med et vindu som allerede er i sonen",
+  "settings.reflow": "Tilpass andre vinduer til det nye oppsettet",
   "restore": "Gjenopprett",
   "spanHint": "Dra eller Shift + piler for å strekke over soner",
   "settings.growHint": "Utvider det aktive vinduet inn i neste sone og beholder sonen det startet i; motsatt pil krymper det igjen. Backspace slår det av.",

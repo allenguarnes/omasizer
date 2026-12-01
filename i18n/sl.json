@@ -57,6 +57,7 @@
   "settings.moveTaken": "Puščico s temi tipkami že uporablja „%1“. OmaSizer jih ne spreminja; izberite druge tipke.",
   "settings.moveHint": "Premakne aktivno okno v naslednje območje postavitve, iz katere je bilo postavljeno, ali postavitve z zvezdico. Kliknite polje, držite spremenilne tipke in jih spustite; Backspace to izklopi.",
   "settings.swap": "Zamenjaj z oknom, ki je že v območju",
+  "settings.reflow": "Prilagodi ostala okna novi postavitvi",
   "restore": "Obnovi",
   "spanHint": "Povlecite ali Shift + puščice za razpon čez cone",
   "settings.growHint": "Razširi aktivno okno v naslednjo cono in ohrani cono, kjer se je začelo; nasprotna puščica ga spet skrči. Backspace to izklopi.",

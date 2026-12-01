@@ -57,6 +57,7 @@
   "settings.moveTaken": "Una freccia con questi è già usata da «%1». OmaSizer non li tocca; scegli altri tasti.",
   "settings.moveHint": "Sposta la finestra attiva nella zona successiva del layout da cui è stata posizionata, o del layout con la stella. Fai clic sul campo, tieni premuti i modificatori e rilascia; Backspace la disattiva.",
   "settings.swap": "Scambia con una finestra già nella zona",
+  "settings.reflow": "Adatta le altre finestre al nuovo layout",
   "restore": "Ripristina",
   "spanHint": "Trascina o Maiusc + frecce per estendere su più zone",
   "settings.growHint": "Estende la finestra attiva alla zona successiva mantenendo quella di partenza; la freccia opposta la restringe di nuovo. Backspace lo disattiva.",

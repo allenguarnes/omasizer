@@ -57,6 +57,7 @@
   "settings.moveTaken": "Rodyklę su šiais klavišais jau naudoja „%1“. OmaSizer jų neliečia; pasirinkite kitus klavišus.",
   "settings.moveHint": "Perkelia aktyvų langą į kitą zoną išdėstyme, iš kurio jis buvo padėtas, arba žvaigždute pažymėtame išdėstyme. Spustelėkite lauką, laikykite modifikavimo klavišus ir atleiskite; Backspace tai išjungia.",
   "settings.swap": "Sukeisti su zonoje jau esančiu langu",
+  "settings.reflow": "Pritaikyti kitus langus naujam išdėstymui",
   "restore": "Atkurti",
   "spanHint": "Vilkite arba Shift + rodyklės, kad apimtumėte kelias zonas",
   "settings.growHint": "Išplečia aktyvų langą į kitą zoną ir palieka zoną, kurioje jis pradėjo; priešinga rodyklė vėl jį sutraukia. Backspace tai išjungia.",

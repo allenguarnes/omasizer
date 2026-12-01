@@ -16,6 +16,7 @@ Omarchy 4.5's floating workspaces give every window a titlebar and the freedom t
 - **Or with the keyboard.** <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>Z</kbd> opens it for the focused window. Number keys pick sizes, and arrows walk through the zones.
 - **Move between zones with the arrows.** <kbd>Super</kbd> + <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + an arrow moves the focused window to the next zone of its layout, no menu needed.
 - **Span several zones.** Drag across zones in the menu, or grow the window with <kbd>Super</kbd> + <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + an arrow, and it covers them all, so a 25:50:25 layout also gives you 75:25 and 25:75.
+- **Switch layouts together.** Turn on reflow and the other windows follow a window into a new layout: go from 50:50 to 33:33:33 with one window and the rest fit into the free thirds.
 - **Restore.** Put a window back where it was before OmaSizer moved it, tiled or maximized again if it was.
 - **Visual zone editor.** Drag zones, resize them by their edges, split and name them. Everything snaps to a grid, so halves, thirds and quarters line up exactly.
 - **Settings in the overlay.** Presets, layouts, gaps and behavior can all be changed with the mouse or entirely from the keyboard.
@@ -92,7 +93,7 @@ Choose **Settings** at the bottom of the menu, or press <kbd>S</kbd>.
 </p>
 
 - **Size presets:** add, edit, reorder and remove sizes. A new preset starts at the size of the window you right-clicked. This section also has the switches for centering the window after resizing and shrinking presets that don't fit the screen.
-- **Zone layouts:** click a layout to edit it, or use **New layout**. To reorder, drag one layout onto another or press <kbd>Alt</kbd> + <kbd>←</kbd>/<kbd>→</kbd>. Click a layout's star, or press <kbd>S</kbd> on it, to star it for the arrow keys. **Restore defaults** brings back the built-in layouts. **Swap with a window already in the zone** turns zone swapping on or off for the menu and the arrow keys.
+- **Zone layouts:** click a layout to edit it, or use **New layout**. To reorder, drag one layout onto another or press <kbd>Alt</kbd> + <kbd>←</kbd>/<kbd>→</kbd>. Click a layout's star, or press <kbd>S</kbd> on it, to star it for the arrow keys. **Restore defaults** brings back the built-in layouts. **Swap with a window already in the zone** turns zone swapping on or off for the menu and the arrow keys. **Fit other windows into the new layout** (off by default) makes the other windows on the workspace follow a window into a layout it wasn't on: every window in a zone of another layout, and every window the floating layout manages, takes the free zone nearest it, and when there are more of them than free zones, the rest share the nearest zone. Windows already in a zone of that layout keep it; dialogs and apps that float on their own stay put, and so does everything when the placed window covers the whole layout. Moving a window within the layout it is on reflows nothing. With the switch on, a window you bring back from the dock after minimizing it also drops into the free zone nearest where it reappears, in the layout most windows on that workspace are in (or, with none free, shares the nearest zone).
 - **Zone gaps:** set the space at the screen edges and between windows. These start from Omarchy's own spacing; once you save, OmaSizer keeps your values.
 - **Open the menu:** record a different keyboard shortcut (click the field and press the keys; <kbd>Backspace</kbd> turns it off), and turn the titlebar and resize-border right-click on or off. If the shortcut you pick is already in use, settings say by what, and OmaSizer won't take it over.
 - **Move between zones:** record different modifiers for the arrow keys (click the field, hold the modifiers together and let go; <kbd>Backspace</kbd> turns them off). They're checked against your other bindings the same way.
@@ -131,9 +132,10 @@ o.bind("SUPER + CTRL + ALT + BACKSPACE", "Restore window", "~/.config/omarchy/pl
 omasizer <width> <height> [window-address]
 omasizer --zone <x> <y> <width> <height> [window-address]
 omasizer --restore [window-address]
+omasizer --settle <window-address>
 ```
 
-Sizes are in logical pixels. A zone is given as fractions (0 to 1) of the monitor's usable area. Each acts on the focused window unless a Hyprland window address is given.
+Sizes are in logical pixels. A zone is given as fractions (0 to 1) of the monitor's usable area. Each acts on the focused window unless a Hyprland window address is given. `--settle` drops a window into the free zone of its workspace's layout nearest it, as when it comes back from the dock; it does nothing while reflow is off.
 
 ## Configuration
 
@@ -151,6 +153,7 @@ Settings are stored in OmaSizer's entry in `~/.config/omarchy/shell.json`. Anyth
   "titlebarClick": true,
   "borderClick": true,
   "swap": true,
+  "reflow": false,
   "shortcut": "SUPER + ALT + Z",
   "moveKeys": "SUPER + CTRL + ALT",
   "growKeys": "SUPER + CTRL + ALT + SHIFT"
@@ -165,6 +168,7 @@ Settings are stored in OmaSizer's entry in `~/.config/omarchy/shell.json`. Anyth
 | `center`, `clamp` | Center a resized window; shrink presets larger than the screen. |
 | `titlebarClick`, `borderClick` | Whether a right-click on a titlebar or a resize border opens the menu. |
 | `swap` | Whether a window moved into a zone swaps with a window on the same layout already there. |
+| `reflow` | Whether the other windows on the workspace follow a window into a layout it wasn't on. Off unless `true`. |
 | `shortcut` | The keyboard shortcut, as modifiers and one key (`"SUPER + ALT + Z"`), or `""` for none. |
 | `moveKeys` | The modifiers that move a window between zones with the arrow keys (`"SUPER + CTRL + ALT"`), or `""` for none. |
 | `growKeys` | The modifiers that grow a window across zones with the arrow keys (`"SUPER + CTRL + ALT + SHIFT"`), or `""` for none. |

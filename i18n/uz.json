@@ -57,6 +57,7 @@
   "settings.moveTaken": "Bular bilan strelka allaqachon “%1” tomonidan band. OmaSizer ularga tegmaydi; boshqa tugmalarni tanlang.",
   "settings.moveHint": "Faol oynani u joylashtirilgan tartibning yoki yulduzchali tartibning keyingi zonasiga koʻchiradi. Maydonni bosing, modifikatorlarni bosib turing va qoʻyib yuboring; Backspace uni oʻchiradi.",
   "settings.swap": "Zonada turgan oyna bilan oʻrin almashtirish",
+  "settings.reflow": "Boshqa oynalarni yangi tartibga moslash",
   "restore": "Tiklash",
   "spanHint": "Zonalarni qamrash uchun torting yoki Shift + strelkalar",
   "settings.growHint": "Faol oynani keyingi zonagacha kattalashtiradi va boshlangan zonani saqlaydi; teskari strelka uni qayta kichraytiradi. Backspace o‘chiradi.",

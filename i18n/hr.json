@@ -57,6 +57,7 @@
   "settings.moveTaken": "Strelicu s ovim tipkama već koristi “%1”. OmaSizer ih ne dira; odaberite druge tipke.",
   "settings.moveHint": "Pomiče fokusirani prozor u sljedeću zonu rasporeda iz kojeg je postavljen ili rasporeda označenog zvjezdicom. Kliknite polje, držite modifikatore i pustite; Backspace to isključuje.",
   "settings.swap": "Zamijeni s prozorom koji je već u zoni",
+  "settings.reflow": "Smjesti ostale prozore u novi raspored",
   "restore": "Vrati",
   "spanHint": "Povucite ili Shift + strelice za obuhvaćanje zona",
   "settings.growHint": "Proširuje aktivni prozor u sljedeću zonu i zadržava zonu u kojoj je počeo; suprotna strelica ga ponovno smanjuje. Backspace to isključuje.",

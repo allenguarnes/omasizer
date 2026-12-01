@@ -33,6 +33,9 @@ Item {
   property bool registerAgain: false
   // A config reload dropped every bind, so the hook's record of them is cleared on the next load.
   property bool reloaded: false
+  // The windows waiting minimized in the dock, by address without its 0x: one leaving for a
+  // numbered workspace has been brought back, and settles into that workspace's layout.
+  property var minimized: ({})
   // Marks the binds this instance makes, so its teardown never removes a newer instance's.
   readonly property string owner: String(Date.now()) + String(Math.floor(Math.random() * 1e6))
   readonly property string hookPath: root.pluginDir + "hypr/omasizer.lua"
@@ -184,6 +187,26 @@ Item {
   // Turning OmaSizer off, or the shell going away, takes its keys and right-click hook
   // with it; Hyprland would otherwise keep them until its config reloads.
   // It calls the hook already loaded, so it works even when the plugin's files are already gone.
+  // Windows minimized before the shell started are known from the start.
+  Process {
+    running: true
+    command: ["timeout", "-k", "1", "2", "hyprctl", "clients", "-j"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try {
+          var list = JSON.parse(text)
+          for (var i = 0; Array.isArray(list) && i < list.length; i++) {
+            var window = list[i] || {}
+            var address = String(window.address || "").replace(/^0x/, "")
+            if (window.workspace && window.workspace.name === "special:minimized" && /^[0-9a-f]+$/.test(address))
+              root.minimized[address] = true
+          }
+        } catch (e) {}
+      }
+    }
+  }
+
   Component.onDestruction: {
     Quickshell.execDetached(["timeout", "-k", "1", "2", "hyprctl", "eval",
       "if omasizer_unregister then omasizer_unregister(\"" + root.owner + "\") end"])
@@ -202,6 +225,22 @@ Item {
         var address = String(event.data || "")
         if (/^(0x)?[0-9a-f]+$/.test(address))
           Quickshell.execDetached([root.pluginDir + "bin/omasizer", "--forget", address])
+        delete root.minimized[address.replace(/^0x/, "")]
+      }
+      // movewindowv2 gives the address without its 0x, the workspace id and its name.
+      // A window back from the dock settles into its workspace's layout once Omarchy's
+      // floating mode and the dock have finished with it: they float, focus and raise it.
+      if (event && String(event.name) === "movewindowv2") {
+        var parts = String(event.data || "").split(",")
+        var moved = String(parts[0] || "").replace(/^0x/, "")
+        if (!/^[0-9a-f]+$/.test(moved)) return
+        if (parts.slice(2).join(",") === "special:minimized") {
+          root.minimized[moved] = true
+        } else if (root.minimized[moved]) {
+          delete root.minimized[moved]
+          if (Number(parts[1]) >= 1 && root.settings.reflow)
+            Quickshell.execDetached(["sh", "-c", "sleep 0.3; exec \"$0\" --settle \"$1\"", root.pluginDir + "bin/omasizer", moved])
+        }
       }
     }
   }

@@ -57,6 +57,7 @@
   "settings.moveTaken": "Anak panah dengan kekunci ini sudah digunakan oleh “%1”. OmaSizer tidak mengusiknya; pilih kekunci lain.",
   "settings.moveHint": "Mengalihkan tetingkap yang difokuskan ke zon seterusnya dalam susun atur tempat ia diletakkan, atau susun atur berbintang. Klik medan, tahan pengubah suai dan lepaskan; Backspace mematikannya.",
   "settings.swap": "Tukar dengan tetingkap yang sudah ada dalam zon",
+  "settings.reflow": "Muatkan tetingkap lain ke dalam susun atur baharu",
   "restore": "Pulihkan",
   "spanHint": "Seret atau Shift + anak panah untuk merentangi zon",
   "settings.growHint": "Membesarkan tetingkap aktif ke zon seterusnya dan mengekalkan zon permulaannya; anak panah bertentangan mengecilkannya semula. Backspace mematikannya.",

@@ -57,6 +57,7 @@
   "settings.moveTaken": "Bunlarla bir ok tuşu zaten “%1” tarafından kullanılıyor. OmaSizer onlara dokunmaz; başka tuşlar seçin.",
   "settings.moveHint": "Odaktaki pencereyi, yerleştirildiği düzenin ya da yıldızlı düzenin bir sonraki bölgesine taşır. Alana tıklayın, değiştiricileri basılı tutup bırakın; Backspace kapatır.",
   "settings.swap": "Bölgede zaten olan bir pencereyle yer değiştir",
+  "settings.reflow": "Diğer pencereleri yeni düzene yerleştir",
   "restore": "Geri yükle",
   "spanHint": "Bölgelere yaymak için sürükleyin veya Shift + oklar",
   "settings.growHint": "Etkin pencereyi sonraki bölgeye kadar büyütür ve başladığı bölgeyi korur; ters ok onu yeniden küçültür. Backspace kapatır.",

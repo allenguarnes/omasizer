@@ -57,6 +57,7 @@
   "settings.moveTaken": "Mshale pamoja na vitufe hivi tayari unatumiwa na “%1”. OmaSizer haivigusi; chagua vitufe vingine.",
   "settings.moveHint": "Husogeza dirisha lililo hai hadi kanda inayofuata ya mpangilio lilikowekwa, au ya mpangilio wenye nyota. Bofya sehemu hii, shikilia vitufe vya kurekebisha kisha achilia; Backspace huizima.",
   "settings.swap": "Badilishana na dirisha lililo tayari kwenye kanda",
+  "settings.reflow": "Panga madirisha mengine kwenye mpangilio mpya",
   "restore": "Rejesha",
   "spanHint": "Buruta au Shift + mishale ili kuenea kwenye kanda",
   "settings.growHint": "Hupanua dirisha linalotumika hadi kanda inayofuata na kubaki na kanda lilipoanzia; mshale wa kinyume hulipunguza tena. Backspace huzima.",

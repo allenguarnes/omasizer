@@ -57,6 +57,7 @@
   "settings.moveTaken": "Ör með þessum er þegar í notkun hjá „%1“. OmaSizer lætur þá vera; veldu aðra lykla.",
   "settings.moveHint": "Færir virka gluggann á næsta svæði skipanarinnar sem hann var settur úr, eða stjörnumerktu skipanarinnar. Smelltu á reitinn, haltu breytilyklunum niðri og slepptu; Backspace slekkur á því.",
   "settings.swap": "Skipta við glugga sem er þegar á svæðinu",
+  "settings.reflow": "Fella aðra glugga að nýju skipaninni",
   "restore": "Endurheimta",
   "spanHint": "Dragðu eða Shift + örvar til að ná yfir svæði",
   "settings.growHint": "Stækkar virka gluggann inn í næsta svæði og heldur svæðinu sem hann byrjaði í; gagnstæða örin minnkar hann aftur. Backspace slekkur á því.",
