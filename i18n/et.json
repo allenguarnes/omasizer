@@ -57,6 +57,7 @@
   "settings.moveTaken": "Nool nendega on juba kasutusel: „%1“. OmaSizer jätab need rahule; vali muud klahvid.",
   "settings.moveHint": "Liigutab fookuses oleva akna järgmisse tsooni paigutuses, kust see paigutati, või tärniga paigutuses. Klõpsa väljal, hoia muuteklahve ja lase lahti; Backspace lülitab selle välja.",
   "settings.swap": "Vaheta tsoonis juba oleva aknaga",
+  "settings.reflow": "Sobita teised aknad uude paigutusse",
   "restore": "Taasta",
   "spanHint": "Lohista või Shift + nooled, et katta mitu tsooni",
   "settings.growHint": "Laiendab aktiivse akna järgmisse tsooni ja hoiab alles tsooni, kust see alustas; vastasnool kahandab selle tagasi. Backspace lülitab selle välja.",

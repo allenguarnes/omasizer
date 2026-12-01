@@ -24,6 +24,7 @@ Column {
   property bool titlebarClick: true
   property bool borderClick: true
   property bool swap: true
+  property bool reflow: false
   property string shortcut: ""
   // OmaSizer's service: it registers the shortcut and knows what else is bound.
   property var service: null
@@ -73,7 +74,7 @@ Column {
 
   function trySave() {
     if (root.valid) root.saved({ presets: Presets.sanitize(root.draft), center: root.center, clamp: root.clamp,
-      titlebarClick: root.titlebarClick, borderClick: root.borderClick, swap: root.swap, shortcut: root.shortcut, moveKeys: root.moveKeys, growKeys: root.growKeys, layouts: root.layouts,
+      titlebarClick: root.titlebarClick, borderClick: root.borderClick, swap: root.swap, reflow: root.reflow, shortcut: root.shortcut, moveKeys: root.moveKeys, growKeys: root.growKeys, layouts: root.layouts,
       outerGap: Number(root.outerGap), innerGap: Number(root.innerGap) })
   }
 
@@ -92,6 +93,7 @@ Column {
     root.titlebarClick = settings.titlebarClick
     root.borderClick = settings.borderClick
     root.swap = settings.swap
+    root.reflow = settings.reflow
     root.shortcut = settings.shortcut
     root.moveKeys = settings.moveKeys
     root.growKeys = settings.growKeys
@@ -493,6 +495,7 @@ Column {
     }
 
     SwitchRow { key: "swap"; text: root.strings.t("settings.swap") }
+    SwitchRow { key: "reflow"; text: root.strings.t("settings.reflow") }
 
     SectionTitle {
       topPadding: Style.space(10)

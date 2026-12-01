@@ -57,6 +57,7 @@
   "settings.moveTaken": "Nuoli näiden kanssa on jo käytössä: ”%1”. OmaSizer ei koske niihin; valitse muut näppäimet.",
   "settings.moveHint": "Siirtää kohdistetun ikkunan seuraavalle alueelle asettelussa, josta se sijoitettiin, tai tähdellä merkityssä asettelussa. Napsauta kenttää, pidä muokkausnäppäimiä ja päästä irti; Backspace poistaa sen käytöstä.",
   "settings.swap": "Vaihda paikkaa alueella jo olevan ikkunan kanssa",
+  "settings.reflow": "Sovita muut ikkunat uuteen asetteluun",
   "restore": "Palauta",
   "spanHint": "Vedä tai Vaihto + nuolet ulottuaksesi alueiden yli",
   "settings.growHint": "Kasvattaa aktiivisen ikkunan seuraavaan alueeseen ja pitää alueen, josta se alkoi; vastakkainen nuoli pienentää sen takaisin. Askelpalautin poistaa sen käytöstä.",

@@ -1,6 +1,6 @@
 // OmaSizer's settings live in its entry in ~/.config/omarchy/shell.json:
 // { "id": "omasizer", "presets": [{ label, width, height }], "center": true, "clamp": true,
-//   "titlebarClick": true, "borderClick": true, "swap": true,
+//   "titlebarClick": true, "borderClick": true, "swap": true, "reflow": false,
 //   "layouts": [{ name, zones: [[x, y, width, height], ...], starred }],
 //   "outerGap": 10, "innerGap": 10, "shortcut": "SUPER + ALT + Z", "moveKeys": "SUPER + CTRL + ALT",
 //   "growKeys": "SUPER + CTRL + ALT + SHIFT" }
@@ -281,6 +281,8 @@ function fromShellConfig(text) {
     titlebarClick: entry.titlebarClick !== false,
     borderClick: entry.borderClick !== false,
     swap: entry.swap !== false,
+    // Off unless turned on: placing a window from a layout moves no other window.
+    reflow: entry.reflow === true,
     layouts: Array.isArray(entry.layouts) ? sanitizeLayouts(entry.layouts) : defaultLayouts(),
     shortcut: entry.shortcut === "" ? "" : normalizeShortcut(entry.shortcut) || DEFAULT_SHORTCUT,
     moveKeys: entry.moveKeys === "" ? "" : normalizeModifiers(entry.moveKeys) || DEFAULT_MOVE_KEYS,

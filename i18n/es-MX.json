@@ -57,6 +57,7 @@
   "settings.moveTaken": "Una flecha con estos ya la usa “%1”. OmaSizer no las toca; elige otras teclas.",
   "settings.moveHint": "Mueve la ventana enfocada a la siguiente zona de la distribución donde se colocó, o de la distribución favorita. Haz clic en el campo, mantén los modificadores y suelta; Backspace lo desactiva.",
   "settings.swap": "Intercambiar con una ventana que ya esté en la zona",
+  "settings.reflow": "Acomodar las demás ventanas en la nueva distribución",
   "restore": "Restaurar",
   "spanHint": "Arrastra o Mayús + flechas para abarcar zonas",
   "settings.growHint": "Extiende la ventana activa a la siguiente zona y conserva la zona donde empezó; la flecha contraria la vuelve a encoger. Retroceso lo desactiva.",

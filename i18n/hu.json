@@ -57,6 +57,7 @@
   "settings.moveTaken": "Ezekkel egy nyilat már használ: „%1”. Az OmaSizer nem nyúl hozzájuk; válassz más billentyűket.",
   "settings.moveHint": "Az aktív ablakot annak az elrendezésnek a következő zónájába viszi, amelyből elhelyezték, vagy a csillagozott elrendezésébe. Kattints a mezőbe, tartsd lenyomva a módosítókat, majd engedd el; a Backspace kikapcsolja.",
   "settings.swap": "Csere a zónában már lévő ablakkal",
+  "settings.reflow": "A többi ablak igazítása az új elrendezéshez",
   "restore": "Visszaállítás",
   "spanHint": "Húzza vagy Shift + nyilak a zónák átfogásához",
   "settings.growHint": "A fókuszban lévő ablakot a következő zónába növeli, és megtartja a kiinduló zónát; az ellenkező nyíl visszazsugorítja. A Backspace kikapcsolja.",

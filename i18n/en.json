@@ -57,6 +57,7 @@
   "settings.moveTaken": "An arrow with these is already used by “%1”. OmaSizer leaves them alone; pick other keys.",
   "settings.moveHint": "Moves the focused window to the next zone of the layout it was placed from, or of the starred layout. Click the field, hold the modifiers and let go; Backspace turns it off.",
   "settings.swap": "Swap with a window already in the zone",
+  "settings.reflow": "Fit other windows into the new layout",
   "restore": "Restore",
   "spanHint": "Drag or Shift + arrows to span zones",
   "settings.growHint": "Grows the focused window into the next zone and keeps the zone it started in; the opposite arrow shrinks it back. Backspace turns it off.",

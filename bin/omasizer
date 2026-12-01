@@ -7,6 +7,7 @@
 #   omasizer --move <left|right|up|down> <layouts-json> [window-address]
 #   omasizer --grow <left|right|up|down> <layouts-json> [window-address]
 #   omasizer --restore [window-address]
+#   omasizer --settle <window-address>
 #   omasizer --forget <window-address>
 # A size is in logical pixels; the center and clamp settings come from OmaSizer's
 # entry in ~/.config/omarchy/shell.json. A zone is a rectangle given as fractions
@@ -19,6 +20,21 @@
 # the layout it remembers, or the starred one; past the last zone it stays put.
 # Placed in a zone of a layout, by either, a window already in that zone and on
 # the same layout swaps zones with it.
+#
+# With reflow on in settings, placing a window in a zone of a layout it wasn't on also
+# brings the other windows on its workspace into that layout: those in a zone of another
+# layout, and every window Omarchy's floating mode floated. Each takes the free zone
+# nearest it, and once every free zone is taken, the rest share the nearest zone the
+# window left. Windows already in a zone of the layout keep it; dialogs and apps that
+# float on their own stay where they are; if the window covers every zone of the layout,
+# nothing else moves.
+#
+# --settle, with reflow on, drops a window back into its workspace's layout: the shell
+# runs it when a minimized window comes back. The workspace's layout is the one most of
+# its other windows are in a zone of, or of those, the one used most recently; the window
+# takes the free zone of it nearest where it is, or, with none free, shares the nearest
+# zone. A workspace with no window in a zone, a dialog, and an app that floats on its own
+# are left be. It takes no focus, swaps nothing and moves no other window.
 #
 # --span places the window across zones <first> to <last> of the layout (indices
 # from 0): it fills the smallest rectangle holding both. --grow keeps the zone the
@@ -50,6 +66,7 @@ usage() {
   echo "       omasizer --move <left|right|up|down> <layouts-json> [window-address]" >&2
   echo "       omasizer --grow <left|right|up|down> <layouts-json> [window-address]" >&2
   echo "       omasizer --restore [window-address]" >&2
+  echo "       omasizer --settle <window-address>" >&2
   echo "       omasizer --forget <window-address>" >&2
   exit 1
 }
@@ -116,6 +133,12 @@ elif [[ ${1:-} == --restore ]]; then
   mode=restore
   address=${2:-}
   (( $# <= 2 )) || usage
+elif [[ ${1:-} == --settle ]]; then
+  # Hyprland's events give the address without its 0x.
+  mode=settle
+  address=${2:-}
+  [[ $address =~ ^(0x)?[0-9a-f]+$ ]] && (( $# == 2 )) || usage
+  address=0x${address#0x}
 elif [[ ${1:-} == --forget ]]; then
   # Hyprland's events give the address without its 0x.
   mode=forget
@@ -184,9 +207,11 @@ fi
 [[ -n $client ]] || { echo "omasizer: no window to resize" >&2; exit 1; }
 
 shell_config=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json
-read -r center clamp outer_gap inner_gap swap_zones < <(jq -r 'last(.plugins[]? | select(.id == "omasizer")) // {}
+read -r center clamp outer_gap inner_gap swap_zones reflow_windows < <(jq -r 'last(.plugins[]? | select(.id == "omasizer")) // {}
   | def gap: if type == "number" and . == floor and . >= 0 and . <= 200 then . else "-" end;
-  "\(.center != false) \(.clamp != false) \(.outerGap | gap) \(.innerGap | gap) \(.swap != false)"' "$shell_config" 2>/dev/null || echo "true true - - true")
+  "\(.center != false) \(.clamp != false) \(.outerGap | gap) \(.innerGap | gap) \(.swap != false) \(.reflow == true)"' "$shell_config" 2>/dev/null || echo "true true - - true false")
+# Settling is part of reflow: off, a restored window stays where it comes back.
+[[ $mode != settle || $reflow_windows == true ]] || exit 0
 
 read -r address floating fullscreen monitor x y titlebar < <(jq -r '
   "\(.address) \(.floating) \(.fullscreen) \(.monitor) \(.at[0]) \(.at[1]) \(any(.tags[]?; . == "omarchy-floating-workspace" or . == "omarchy-floating-workspace*"))"' <<<"$client")
@@ -215,6 +240,48 @@ frame_args=(
 frame_args+=(--argjson bar "$([[ $titlebar == true ]] && echo "${frame_args[-1]}" || echo 0)")
 
 box=$(jq -c '[.at[0], .at[1], .size[0], .size[1]]' <<<"$client")
+
+# Settling: find the workspace's layout and the zone of it to drop the window into.
+settling=""
+if [[ $mode == settle ]]; then
+  memories=$(jq -c 'if type == "object" then . else {} end' "$memory" 2>/dev/null) || memories='{}'
+  clients=$(hyprctl clients -j) || exit 0
+  target=$(jq -rn "${frame_args[@]}" --argjson memories "${memories:-\{\}}" --argjson clients "$clients" --argjson me "$client" "$geometry"'
+    def middle: [.[0] + .[2] / 2, .[1] + .[3] / 2];
+    def within($rect): middle as [$x, $y]
+      | $x > $rect[0] and $x < $rect[0] + $rect[2] and $y > $rect[1] and $y < $rect[1] + $rect[3];
+    def distance($a; $b): ($a | middle) as [$ax, $ay] | ($b | middle) as [$bx, $by]
+      | ($ax - $bx) * ($ax - $bx) + ($ay - $by) * ($ay - $by);
+    def tagged($tag): any(.tags[]?; . == $tag or . == $tag + "*");
+    def box: [.at[0], .at[1], .size[0], .size[1]];
+    # Only a window that floats on a numbered workspace, and that the floating mode
+    # floated or OmaSizer placed: a dialog or an app floating on its own stays put.
+    select($me.floating and $me.fullscreen == 0 and ($me.pinned | not) and ($me.workspace.id // 0) >= 1
+      and (($me | tagged("omarchy-mode-floated")) or ($memories[$me.address] | remembered($me.stableId | tostring)) != null))
+    # The other windows on the workspace in a zone: the layout each was placed from, the
+    # span it still fills, and how recently it had focus (0 is the latest).
+    | [$clients[] | select(.address != $me.address and .workspace.id == $me.workspace.id and .floating and .fullscreen == 0
+          and .mapped != false and .hidden != true)
+        | . as $w | ($memories[.address] | remembered($w.stableId | tostring)) as $memo
+        | select($memo != null and ($memo.zones | valid_layout) and ($memo.span | type) == "array" and ($memo.span | length) == 2
+            and all($memo.span[]; type == "number" and . == floor and . >= 0 and . < ($memo.zones | length)))
+        | span_zone($memo.zones; $memo.span) as $rect
+        | select(fits(frame($rect; if $w | tagged("omarchy-floating-workspace") then $bar_height else 0 end); $w | box))
+        | { zones: $memo.zones, rect: $rect, focus: (.focusHistoryID // 1e9) }] as $zoned
+    | select(($zoned | length) > 0)
+    | ($zoned | group_by(.zones) | map({ zones: .[0].zones, count: length, focus: (map(.focus) | min) })
+        | sort_by([-.count, .focus]) | .[0].zones) as $zones
+    | [$zoned[] | select(.zones == $zones) | .rect] as $taken
+    | ($me | box) as $b
+    | [($b[0] - $area[0]) / $area[2], ($b[1] - $area[1]) / $area[3], $b[2] / $area[2], $b[3] / $area[3]] as $rect
+    | [range($zones | length) as $i | select(any($taken[]; . as $t | $zones[$i] | within($t)) | not) | $i] as $free
+    | (if ($free | length) > 0 then $free else [range($zones | length)] end
+        | min_by([distance($rect; $zones[.]), .])) as $z
+    | "\($zones[$z] | map(tostring) | join(" "))\n\($zones | tojson)\n\([$z, $z] | tojson)"') || exit 0
+  [[ -n $target ]] || exit 0
+  { read -r zone_x zone_y zone_w zone_h; read -r layout; read -r span; } <<<"$target"
+  mode=zone settling=1
+fi
 
 if [[ $mode == move || $mode == grow ]]; then
   remembered=$(jq -c --arg a "$address" '.[$a] // null' "$memory" 2>/dev/null) || remembered=null
@@ -284,7 +351,7 @@ fi
 # ends on this one. Spans across zones never swap.
 # OMASIZER_SWAPPING marks the call that moves the other window: it never swaps
 # itself, or the two would hand the swap back and forth forever.
-if [[ $mode == zone && -n $layout && $swap_zones == true && -z ${OMASIZER_SWAPPING:-} ]] \
+if [[ $mode == zone && -n $layout && $swap_zones == true && -z ${OMASIZER_SWAPPING:-} && -z $settling ]] \
   && jq -en --argjson s "${span:-null}" '$s == null or $s[0] == $s[1]' >/dev/null; then
   memories=$(jq -c 'if type == "object" then . else {} end' "$memory" 2>/dev/null) || memories='{}'
   others=$(hyprctl clients -j | jq -c --arg a "$address" --argjson ws "$(jq '.workspace.id // null' <<<"$client")" '
@@ -301,6 +368,65 @@ if [[ $mode == zone && -n $layout && $swap_zones == true && -z ${OMASIZER_SWAPPI
     read -r swap_address swap_index <<<"$swap"
     OMASIZER_SWAPPING=1 "$0" --layout "$layout" --span "$swap_index" "$swap_index" "$swap_address" || true
   fi
+fi
+
+# Placed in a zone of a layout it wasn't on, with reflow on: the other windows on this
+# workspace follow it into the layout. That is every window in a zone of another layout
+# (the span it remembers, which it still fills), and every window Omarchy's floating
+# mode floated, placed or not; dialogs and apps that float on their own are left be.
+# A window already in a zone of this layout keeps it. A zone counts as taken when its
+# middle lies inside this window's new place or inside a window kept in this layout.
+# Each moving window takes the free zone nearest it, closest pair first; the ones left
+# over share the nearest zone this window didn't take. They move like a swapped window:
+# before this one, so focus ends here, and without swapping or reflowing themselves.
+# Moving within the layout it is already on (the arrow keys, mostly) reflows nothing.
+switched=false
+if [[ $mode == zone && -n $layout && $reflow_windows == true && -z ${OMASIZER_SWAPPING:-} && -z $settling ]]; then
+  memories=$(jq -c 'if type == "object" then . else {} end' "$memory" 2>/dev/null) || memories='{}'
+  switched=$(jq -rn --argjson memories "${memories:-\{\}}" --argjson zones "$layout" --arg a "$address" --arg id "$stable_id" \
+    "$geometry"' ($memories[$a] | remembered($id) | .zones?) != $zones') || switched=false
+fi
+if [[ $switched == true ]]; then
+  others=$(hyprctl clients -j | jq -c --arg a "$address" --argjson ws "$(jq '.workspace.id // null' <<<"$client")" '
+    map(select(.address != $a and .workspace.id == $ws and .floating and .fullscreen == 0 and (.pinned | not)
+      and .mapped != false and .hidden != true))') || others='[]'
+  reflow=$(jq -rn "${frame_args[@]}" --argjson zones "$layout" --argjson target "[$zone_x, $zone_y, $zone_w, $zone_h]" \
+    --argjson memories "${memories:-\{\}}" --argjson others "${others:-[]}" "$geometry"'
+    def middle: [.[0] + .[2] / 2, .[1] + .[3] / 2];
+    def within($rect): middle as [$x, $y]
+      | $x > $rect[0] and $x < $rect[0] + $rect[2] and $y > $rect[1] and $y < $rect[1] + $rect[3];
+    def distance($a; $b): ($a | middle) as [$ax, $ay] | ($b | middle) as [$bx, $by]
+      | ($ax - $bx) * ($ax - $bx) + ($ay - $by) * ($ay - $by);
+    def tagged($tag): any(.tags[]?; . == $tag or . == $tag + "*");
+    # Closest window and zone first, then the next closest of those left.
+    def pair($windows; $free): if ($windows | length) == 0 or ($free | length) == 0 then []
+      else ([$windows[] as $w | $free[] as $z | { w: $w, z: $z, d: distance($w.rect; $zones[$z]) }] | min_by([.d, .z])) as $best
+        | [{ address: $best.w.address, zone: $best.z }] + pair($windows - [$best.w]; $free - [$best.z]) end;
+    # Each window that takes part: where it is, as a fraction of the screen, and the zone of
+    # this layout it fills, if any (the span it remembers here, or a single zone).
+    [$others[] | . as $w | [.at[0], .at[1], .size[0], .size[1]] as $box
+      | (if tagged("omarchy-floating-workspace") then $bar_height else 0 end) as $wbar
+      | ($memories[.address] | remembered($w.stableId | tostring)) as $memo
+      | (if $memo != null and ($memo.zones | valid_layout) and ($memo.span | type) == "array" and ($memo.span | length) == 2
+           and all($memo.span[]; type == "number" and . == floor and . >= 0 and . < ($memo.zones | length))
+         then span_zone($memo.zones; $memo.span) | (if fits(frame(.; $wbar); $box) then . else null end) else null end) as $placed
+      | (if $placed != null and $memo.zones == $zones then $placed
+         else first($zones[] | select(fits(frame(.; $wbar); $box))) // null end) as $here
+      | select($here != null or $placed != null or tagged("omarchy-mode-floated"))
+      | { address, here: $here,
+          rect: [($box[0] - $area[0]) / $area[2], ($box[1] - $area[1]) / $area[3], $box[2] / $area[2], $box[3] / $area[3]] }] as $windows
+    | [range($zones | length) as $i | select($zones[$i] | within($target) | not) | $i] as $left
+    | [$left[] | . as $i | select(any($windows[] | select(.here != null); . as $k | $zones[$i] | within($k.here)) | not)] as $free
+    | [$windows[] | select(.here == null)] as $moving
+    | pair($moving; $free) as $paired
+    | ($paired | map(.address)) as $done
+    | $paired + [$moving[] | select(.address | IN($done[]) | not) | . as $w
+        | ($left | min_by([distance($w.rect; $zones[.]), .])) as $z | select($z != null) | { address, zone: $z }]
+    | .[] | "\(.address) \(.zone)"') || reflow=""
+  while read -r reflow_address reflow_index; do
+    [[ $reflow_address =~ ^0x[0-9a-f]+$ && $reflow_index =~ ^[0-9]{1,2}$ ]] || continue
+    OMASIZER_SWAPPING=1 "$0" --layout "$layout" --span "$reflow_index" "$reflow_index" "$reflow_address" || true
+  done <<<"$reflow"
 fi
 
 if [[ $mode == zone ]]; then
@@ -337,7 +463,8 @@ remember() {
 
 # The window moved aside by a swap keeps out of focus, so a quick second keypress
 # can't act on it; it is floating and not fullscreen, so nothing below needs focus.
-[[ -n ${OMASIZER_SWAPPING:-} ]] || hypr_dispatch "hl.dsp.focus({ window = \"$window\" })" focuswindow "$window"
+# A settled window keeps whatever focus it came back with.
+[[ -n ${OMASIZER_SWAPPING:-} || -n $settling ]] || hypr_dispatch "hl.dsp.focus({ window = \"$window\" })" focuswindow "$window"
 
 # Named and "unset", so if the window has gone meanwhile no other window is toggled instead.
 # 3 is maximized and fullscreen at once, so both are unset.

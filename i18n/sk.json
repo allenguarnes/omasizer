@@ -57,6 +57,7 @@
   "settings.moveTaken": "Šípku s týmito klávesmi už používa „%1“. OmaSizer ich nechá tak; vyberte iné klávesy.",
   "settings.moveHint": "Presunie aktívne okno do ďalšej zóny rozloženia, z ktorého bolo umiestnené, alebo rozloženia s hviezdičkou. Kliknite do poľa, podržte modifikátory a pustite; Backspace to vypne.",
   "settings.swap": "Vymeniť s oknom, ktoré už je v zóne",
+  "settings.reflow": "Prispôsobiť ostatné okná novému rozloženiu",
   "restore": "Obnoviť",
   "spanHint": "Ťahaním alebo Shift + šípkami roztiahnete cez zóny",
   "settings.growHint": "Roztiahne aktívne okno do ďalšej zóny a ponechá zónu, kde začalo; opačná šípka ho znova zmenší. Backspace to vypne.",

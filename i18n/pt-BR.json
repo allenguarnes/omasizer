@@ -57,6 +57,7 @@
   "settings.moveTaken": "Uma seta com essas teclas já é usada por “%1”. O OmaSizer não mexe nelas; escolha outras teclas.",
   "settings.moveHint": "Move a janela em foco para a próxima zona do layout em que foi posicionada, ou do layout marcado com estrela. Clique no campo, segure os modificadores e solte; Backspace desativa.",
   "settings.swap": "Trocar com uma janela que já esteja na zona",
+  "settings.reflow": "Encaixar as outras janelas no novo layout",
   "restore": "Restaurar",
   "spanHint": "Arraste ou Shift + setas para abranger zonas",
   "settings.growHint": "Expande a janela ativa até a próxima zona e mantém a zona onde começou; a seta oposta a encolhe de volta. Backspace desativa.",

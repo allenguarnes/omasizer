@@ -188,6 +188,100 @@ whole='[[0,0,1,1],[0.5,0,0.5,1]]'
 expect "$all_thirds" --layout "$whole" --span 0 0
 AT=12,68 SIZE=1896,1120 expect "$right" --move right '{"layouts":['"$whole"'],"starred":0}'
 
+# Reflow: placed from another layout, the other windows in zones follow it into that layout.
+# Each line is a window and what was dispatched for it, in order.
+moved() {
+  : >"$LOG"
+  "$root/bin/omasizer" "$@"
+  sed -nE 's/^hl\.dsp\.window\.(resize|move)\(\{ window = "address:(0x[0-9a-f]+)", x = (-?[0-9]+), y = (-?[0-9]+) \}\)$/\2 \1 \3,\4/p' "$LOG"
+}
+expect_moved() {
+  local got
+  got=$(moved "${@:2}")
+  [[ $got == "$1" ]] || { printf 'omasizer %s\nexpected:\n%s\ngot:\n%s\n' "${*:2}" "$1" "$got" >&2; exit 1; }
+}
+# A floating window with a titlebar: address, x, y, width, height, its workspace (1 unless
+# given), and "floated" for a window Omarchy's floating mode floated.
+win() {
+  printf '{"address":"%s","stableId":"sid%s","floating":true,"fullscreen":0,"mapped":true,"hidden":false,"pinned":false,"monitor":0,"workspace":{"id":%s},"at":[%s,%s],"size":[%s,%s],"tags":["omarchy-floating-workspace"%s]}' \
+    "$1" "$1" "${6:-1}" "$2" "$3" "$4" "$5" "$([[ ${7:-} == floated ]] && echo ',"omarchy-mode-floated"')"
+}
+# What OmaSizer remembers for a window: placed in zone $3 of layout $2.
+note() { printf '"%s":{"zones":%s,"span":[%s,%s],"stableId":"sid%s"}' "$1" "$2" "$3" "$3" "$1"; }
+reflow_on() { echo '{"plugins":[{"id":"omasizer","reflow":true}]}' >"$tmp/omarchy/shell.json"; }
+rm -f "$tmp/omasizer-layouts.json" "$tmp/omasizer-restore.json"
+
+# Halves to thirds: the window in the right half takes the free third nearest it, and moves
+# first. One on another workspace stays.
+export CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120),$(win 0x789 967 68 941 1120 2)]"
+echo "{$(note 0xdef "$halves" 1),$(note 0x789 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+reflow_on
+AT=12,68 SIZE=941,1120 expect_moved $'0xdef resize 624,1120\n0xdef move 1284,68\n0xabc resize 624,1120\n0xabc move 12,68' --layout "$thirds" --span 0 0
+[[ $(jq -c '."0xdef" | [.zones, .span]' "$tmp/omasizer-layouts.json") == "[$thirds,[2,2]]" ]] || { echo "reflow memory: $(cat "$tmp/omasizer-layouts.json")" >&2; exit 1; }
+[[ $(grep -c 'hl.dsp.focus' "$LOG") == 1 ]] && grep -q 'hl.dsp.focus({ window = "address:0xabc" })' "$LOG" || { echo "reflow focused: $(grep 'hl.dsp.focus' "$LOG")" >&2; exit 1; }
+# Off, the default, only the window itself moves.
+echo "{$(note 0xdef "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+rm "$tmp/omarchy/shell.json"
+AT=12,68 SIZE=941,1120 expect_moved $'0xabc resize 624,1120\n0xabc move 12,68' --layout "$thirds" --span 0 0
+
+# Thirds to halves, more windows than free zones: the nearest takes the free half, and the
+# one left over shares the nearest half the window didn't take.
+export CLIENTS="[$(win 0xabc 12 68 624 1120),$(win 0xdef 650 68 619 1120),$(win 0x123 1284 68 624 1120)]"
+echo "{$(note 0xdef "$thirds" 1),$(note 0x123 "$thirds" 2)}" >"$tmp/omasizer-layouts.json"
+reflow_on
+AT=12,68 SIZE=624,1120 expect_moved $'0x123 resize 941,1120\n0x123 move 967,68\n0xdef resize 941,1120\n0xdef move 967,68\n0xabc resize 941,1120\n0xabc move 12,68' --layout "$halves" --span 0 0
+# A window that covers the whole layout leaves the others where they are.
+echo "{$(note 0xdef "$thirds" 1),$(note 0x123 "$thirds" 2)}" >"$tmp/omasizer-layouts.json"
+AT=12,68 SIZE=624,1120 expect_moved $'0xabc resize 1896,1120\n0xabc move 12,68' --layout '[[0,0,1,1]]' --span 0 0
+
+# A window already on the layout keeps its zone, which is not free; a window moved by hand
+# since it was placed, and one never placed, stay where they are unless the floating mode
+# floated them: dialogs and apps that float on their own are not pulled into zones.
+export CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 1284 68 624 1120),$(win 0x123 967 68 941 1120),$(win 0x456 100 100 500 300),$(win 0x457 200 200 500 300)]"
+echo "{$(note 0xdef "$thirds" 2),$(note 0x123 "$halves" 1),$(note 0x456 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+AT=12,68 SIZE=941,1120 expect_moved $'0x123 resize 619,1120\n0x123 move 650,68\n0xabc resize 624,1120\n0xabc move 12,68' --layout "$thirds" --span 0 0
+# The arrow keys reflow too: a free window moves into the nearest zone of the starred layout.
+# A window that fills a zone of it keeps that zone, placed by OmaSizer or not.
+echo "{$(note 0x123 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+AT=100,100 SIZE=300,300 expect_moved $'0x123 resize 619,1120\n0x123 move 650,68\n0xabc resize 624,1120\n0xabc move 12,68' --move right "$tspec"
+# A window the floating mode floated follows too, placed or not: here one stacked a few
+# pixels off the left half takes the middle third, and the right half's window the right one.
+export CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120 1 floated),$(win 0x999 9 69 941 1120 1 floated)]"
+echo "{$(note 0xdef "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+AT=12,68 SIZE=941,1120 expect_moved $'0xdef resize 624,1120\n0xdef move 1284,68\n0x999 resize 619,1120\n0x999 move 650,68\n0xabc resize 624,1120\n0xabc move 12,68' --layout "$thirds" --span 0 0
+# Moving within the layout it is already on reflows nothing.
+export CLIENTS="[$(win 0xabc 12 68 624 1120),$(win 0x999 300 300 500 400 1 floated)]"
+echo '{"0xabc":{"zones":'"$thirds"',"span":[0,0],"stableId":"18000012"}}' >"$tmp/omasizer-layouts.json"
+AT=12,68 SIZE=624,1120 expect_moved $'0xabc resize 619,1120\n0xabc move 650,68' --move right "$tspec"
+
+# Settle: a window back from the dock drops into the free zone of its workspace's layout
+# nearest where it came back, the layout most windows there are in. It takes no focus.
+export CLIENTS="[$(win 0xdef 12 68 624 1120),$(win 0x123 1284 68 624 1120),$(win 0x456 967 68 941 1120),$(win 0x999 300 300 500 400 1 floated)]"
+echo "{$(note 0xdef "$thirds" 0),$(note 0x123 "$thirds" 2),$(note 0x456 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+expect_moved $'0x999 resize 619,1120\n0x999 move 650,68' --settle 999
+[[ $(grep -c 'hl.dsp.focus' "$LOG") == 0 ]] || { echo "settle took focus" >&2; exit 1; }
+[[ $(jq -c '."0x999" | [.zones, .span]' "$tmp/omasizer-layouts.json") == "[$thirds,[1,1]]" ]] || { echo "settle memory: $(cat "$tmp/omasizer-layouts.json")" >&2; exit 1; }
+# Off, it stays where it came back.
+rm "$tmp/omarchy/shell.json"
+expect_moved "" --settle 0x999
+reflow_on
+# Two layouts with as many windows each: the one used most recently wins.
+export CLIENTS="[$(win 0xdef 12 68 624 1120 | jq -c '.focusHistoryID = 3'),$(win 0x456 967 68 941 1120 | jq -c '.focusHistoryID = 1'),$(win 0x999 300 300 500 400 1 floated)]"
+echo "{$(note 0xdef "$thirds" 0),$(note 0x456 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+expect_moved $'0x999 resize 941,1120\n0x999 move 12,68' --settle 0x999
+# With no zone free, it shares the nearest one.
+export CLIENTS="[$(win 0xdef 12 68 941 1120),$(win 0x456 967 68 941 1120),$(win 0x999 1500 300 400 400 1 floated)]"
+echo "{$(note 0xdef "$halves" 0),$(note 0x456 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+expect_moved $'0x999 resize 941,1120\n0x999 move 967,68' --settle 0x999
+# A dialog, or a window on a workspace where nothing is in a zone, stays put.
+export CLIENTS="[$(win 0xdef 12 68 941 1120),$(win 0x999 300 300 500 400)]"
+echo "{$(note 0xdef "$halves" 0)}" >"$tmp/omasizer-layouts.json"
+expect_moved "" --settle 0x999
+export CLIENTS="[$(win 0xdef 100 100 941 1120),$(win 0x999 300 300 500 400 1 floated)]"
+expect_moved "" --settle 0x999
+rm "$tmp/omarchy/shell.json" "$tmp/omasizer-layouts.json" "$tmp/omasizer-restore.json"
+unset CLIENTS
+
 # Restore: back to where the window was before OmaSizer first moved it, however many moves since.
 rm -f "$tmp/omasizer-restore.json"
 export CLIENTS='[{"address":"0xabc","stableId":"18000012","floating":true,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":[12,68],"size":[941,1120],"tags":["omarchy-floating-workspace"]}]'
@@ -282,7 +376,7 @@ rm -f "$tmp/omasizer-restore.json" "$tmp/omasizer-layouts.json"
 for args in "0 600" "--zone 0 0 1.5 1" "--zone 0 0 x 1" "--zone 0 0 1" "--move left" "--move sideways $spec" \
   '--move left {"layouts":[],"starred":0}' "--move left {\"layouts\":[$halves],\"starred\":1}" "--layout [[0,0,2,1]] --zone 0 0 1 1" "--layout $halves 800 600" \
   "--layout $halves --span 0 2" "--layout $halves --span x 1" "--layout $halves --span 0" "--span 0 1" "--grow left" \
-  "--grow sideways $spec" "--restore 0xabc extra" "--restore window" "800 600 window" "--forget" "--forget window" "--forget 0x" "--forget abc extra"; do
+  "--grow sideways $spec" "--restore 0xabc extra" "--restore window" "800 600 window" "--settle" "--settle window" "--settle abc extra" "--forget" "--forget window" "--forget 0x" "--forget abc extra"; do
   if "$root/bin/omasizer" $args 2>/dev/null; then echo "accepted: $args" >&2; exit 1; fi
 done
 

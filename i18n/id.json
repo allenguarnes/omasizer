@@ -57,6 +57,7 @@
   "settings.moveTaken": "Panah dengan tombol ini sudah digunakan oleh “%1”. OmaSizer membiarkannya; pilih tombol lain.",
   "settings.moveHint": "Memindahkan jendela yang difokuskan ke zona berikutnya pada tata letak asalnya, atau pada tata letak berbintang. Klik kolom, tahan tombol pengubah lalu lepaskan; Backspace menonaktifkannya.",
   "settings.swap": "Tukar dengan jendela yang sudah ada di zona",
+  "settings.reflow": "Sesuaikan jendela lain ke tata letak baru",
   "restore": "Pulihkan",
   "spanHint": "Seret atau Shift + panah untuk merentang zona",
   "settings.growHint": "Memperbesar jendela aktif ke zona berikutnya dan mempertahankan zona awalnya; panah sebaliknya mengecilkannya kembali. Backspace mematikannya.",

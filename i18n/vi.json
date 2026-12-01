@@ -57,6 +57,7 @@
   "settings.moveTaken": "Một phím mũi tên với các phím này đã được “%1” sử dụng. OmaSizer sẽ không đụng tới; hãy chọn phím khác.",
   "settings.moveHint": "Di chuyển cửa sổ đang chọn sang vùng tiếp theo của bố cục đã đặt nó, hoặc của bố cục gắn sao. Nhấp vào ô, giữ các phím bổ trợ rồi thả ra; Backspace để tắt.",
   "settings.swap": "Hoán đổi với cửa sổ đã có trong vùng",
+  "settings.reflow": "Xếp các cửa sổ khác vào bố cục mới",
   "restore": "Khôi phục",
   "spanHint": "Kéo hoặc Shift + mũi tên để trải qua nhiều vùng",
   "settings.growHint": "Mở rộng cửa sổ đang chọn sang vùng kế tiếp và giữ vùng bắt đầu; mũi tên ngược lại thu nhỏ lại. Backspace tắt tính năng này.",
