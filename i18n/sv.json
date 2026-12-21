@@ -78,5 +78,13 @@
   "settings.growHint": "Utökar det aktiva fönstret in i nästa zon och behåller zonen det började i; motsatt pil krymper det igen. Backsteg stänger av det.",
   "settings.growKeys": "Utöka över zoner",
   "settings.growDefault": "Använd Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Det här är tangenterna för att flytta mellan zoner, så utökning är avstängd. Välj andra tangenter."
+  "settings.growSame": "Det här är tangenterna för att flytta mellan zoner, så utökning är avstängd. Välj andra tangenter.",
+  "settings.tabLayouts": "Layouter",
+  "settings.tabSizes": "Storlekar",
+  "settings.tabBehavior": "Beteende",
+  "settings.tabMouse": "Mus",
+  "settings.tabKeyboard": "Tangentbord",
+  "settings.placedWindow": "Det placerade fönstret",
+  "settings.otherWindows": "De andra fönstren",
+  "settings.snapBarTitle": "Fästfält"
 }

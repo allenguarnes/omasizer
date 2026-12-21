@@ -78,5 +78,13 @@
   "settings.growHint": "Grows the focused window into the next zone and keeps the zone it started in; the opposite arrow shrinks it back. Backspace turns it off.",
   "settings.growKeys": "Grow across zones",
   "settings.growDefault": "Use Super + Ctrl + Alt + Shift",
-  "settings.growSame": "These are the keys that move between zones, so growing is off. Pick other keys."
+  "settings.growSame": "These are the keys that move between zones, so growing is off. Pick other keys.",
+  "settings.tabLayouts": "Layouts",
+  "settings.tabSizes": "Sizes",
+  "settings.tabBehavior": "Behavior",
+  "settings.tabMouse": "Mouse",
+  "settings.tabKeyboard": "Keyboard",
+  "settings.placedWindow": "The window you place",
+  "settings.otherWindows": "The other windows",
+  "settings.snapBarTitle": "Snap bar"
 }

@@ -78,5 +78,13 @@
   "settings.growHint": "מגדיל את החלון הפעיל לאזור הבא ושומר את האזור שבו התחיל; החץ ההפוך מקטין אותו בחזרה. Backspace מכבה זאת.",
   "settings.growKeys": "הגדלה על פני אזורים",
   "settings.growDefault": "שימוש ב־⁦Super + Ctrl + Alt + Shift⁩",
-  "settings.growSame": "אלה המקשים למעבר בין אזורים, ולכן ההגדלה כבויה. בחרו מקשים אחרים."
+  "settings.growSame": "אלה המקשים למעבר בין אזורים, ולכן ההגדלה כבויה. בחרו מקשים אחרים.",
+  "settings.tabLayouts": "פריסות",
+  "settings.tabSizes": "גדלים",
+  "settings.tabBehavior": "התנהגות",
+  "settings.tabMouse": "עכבר",
+  "settings.tabKeyboard": "מקלדת",
+  "settings.placedWindow": "החלון שממקמים",
+  "settings.otherWindows": "החלונות האחרים",
+  "settings.snapBarTitle": "סרגל הצמדה"
 }

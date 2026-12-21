@@ -78,5 +78,13 @@
   "settings.growHint": "Memperbesar jendela aktif ke zona berikutnya dan mempertahankan zona awalnya; panah sebaliknya mengecilkannya kembali. Backspace mematikannya.",
   "settings.growKeys": "Perbesar melintasi zona",
   "settings.growDefault": "Gunakan Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Ini adalah tombol untuk berpindah antar zona, jadi memperbesar dimatikan. Pilih tombol lain."
+  "settings.growSame": "Ini adalah tombol untuk berpindah antar zona, jadi memperbesar dimatikan. Pilih tombol lain.",
+  "settings.tabLayouts": "Tata letak",
+  "settings.tabSizes": "Ukuran",
+  "settings.tabBehavior": "Perilaku",
+  "settings.tabMouse": "Mouse",
+  "settings.tabKeyboard": "Papan Ketik",
+  "settings.placedWindow": "Jendela yang ditempatkan",
+  "settings.otherWindows": "Jendela lain",
+  "settings.snapBarTitle": "Bilah snap"
 }

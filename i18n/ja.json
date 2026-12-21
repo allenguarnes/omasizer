@@ -78,5 +78,13 @@
   "settings.growHint": "フォーカス中のウィンドウを次のゾーンまで広げ、開始したゾーンは保ちます。逆の矢印で元に縮みます。Backspace でオフになります。",
   "settings.growKeys": "ゾーンをまたいで拡大",
   "settings.growDefault": "Super + Ctrl + Alt + Shift を使用",
-  "settings.growSame": "これはゾーン間を移動するキーと同じなので、拡大はオフです。別のキーを選んでください。"
+  "settings.growSame": "これはゾーン間を移動するキーと同じなので、拡大はオフです。別のキーを選んでください。",
+  "settings.tabLayouts": "レイアウト",
+  "settings.tabSizes": "サイズ",
+  "settings.tabBehavior": "動作",
+  "settings.tabMouse": "マウス",
+  "settings.tabKeyboard": "キーボード",
+  "settings.placedWindow": "配置するウィンドウ",
+  "settings.otherWindows": "他のウィンドウ",
+  "settings.snapBarTitle": "スナップバー"
 }

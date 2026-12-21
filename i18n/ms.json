@@ -78,5 +78,13 @@
   "settings.growHint": "Membesarkan tetingkap aktif ke zon seterusnya dan mengekalkan zon permulaannya; anak panah bertentangan mengecilkannya semula. Backspace mematikannya.",
   "settings.growKeys": "Besarkan merentasi zon",
   "settings.growDefault": "Guna Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Ini kekunci untuk bergerak antara zon, jadi pembesaran dimatikan. Pilih kekunci lain."
+  "settings.growSame": "Ini kekunci untuk bergerak antara zon, jadi pembesaran dimatikan. Pilih kekunci lain.",
+  "settings.tabLayouts": "Susun atur",
+  "settings.tabSizes": "Saiz",
+  "settings.tabBehavior": "Kelakuan",
+  "settings.tabMouse": "Tetikus",
+  "settings.tabKeyboard": "Papan Kekunci",
+  "settings.placedWindow": "Tetingkap yang diletakkan",
+  "settings.otherWindows": "Tetingkap lain",
+  "settings.snapBarTitle": "Bar snap"
 }

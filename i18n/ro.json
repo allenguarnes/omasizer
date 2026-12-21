@@ -78,5 +78,13 @@
   "settings.growHint": "Extinde fereastra activă în zona următoare și păstrează zona de început; săgeata opusă o micșorează la loc. Backspace o dezactivează.",
   "settings.growKeys": "Extinde peste zone",
   "settings.growDefault": "Folosește Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Acestea sunt tastele de mutare între zone, așa că extinderea este oprită. Alegeți alte taste."
+  "settings.growSame": "Acestea sunt tastele de mutare între zone, așa că extinderea este oprită. Alegeți alte taste.",
+  "settings.tabLayouts": "Aranjări",
+  "settings.tabSizes": "Dimensiuni",
+  "settings.tabBehavior": "Comportament",
+  "settings.tabMouse": "Mouse",
+  "settings.tabKeyboard": "Tastatură",
+  "settings.placedWindow": "Fereastra plasată",
+  "settings.otherWindows": "Celelalte ferestre",
+  "settings.snapBarTitle": "Bară de ancorare"
 }

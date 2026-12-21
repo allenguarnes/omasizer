@@ -78,5 +78,13 @@
   "settings.growHint": "Laat het actieve venster groeien tot de volgende zone en houdt de zone waar het begon; de tegenovergestelde pijl laat het weer krimpen. Backspace zet het uit.",
   "settings.growKeys": "Over zones groeien",
   "settings.growDefault": "Super + Ctrl + Alt + Shift gebruiken",
-  "settings.growSame": "Dit zijn de toetsen om tussen zones te verplaatsen, dus groeien staat uit. Kies andere toetsen."
+  "settings.growSame": "Dit zijn de toetsen om tussen zones te verplaatsen, dus groeien staat uit. Kies andere toetsen.",
+  "settings.tabLayouts": "Indelingen",
+  "settings.tabSizes": "Formaten",
+  "settings.tabBehavior": "Gedrag",
+  "settings.tabMouse": "Muis",
+  "settings.tabKeyboard": "Toetsenbord",
+  "settings.placedWindow": "Het geplaatste venster",
+  "settings.otherWindows": "De andere vensters",
+  "settings.snapBarTitle": "Snapbalk"
 }

@@ -78,5 +78,13 @@
   "settings.growHint": "Rozciąga aktywne okno do następnej strefy i zachowuje strefę początkową; przeciwna strzałka znów je zmniejsza. Backspace to wyłącza.",
   "settings.growKeys": "Rozciągnij na strefy",
   "settings.growDefault": "Użyj Super + Ctrl + Alt + Shift",
-  "settings.growSame": "To klawisze przenoszenia między strefami, więc rozciąganie jest wyłączone. Wybierz inne klawisze."
+  "settings.growSame": "To klawisze przenoszenia między strefami, więc rozciąganie jest wyłączone. Wybierz inne klawisze.",
+  "settings.tabLayouts": "Układy",
+  "settings.tabSizes": "Rozmiary",
+  "settings.tabBehavior": "Działanie",
+  "settings.tabMouse": "Mysz",
+  "settings.tabKeyboard": "Klawiatura",
+  "settings.placedWindow": "Umieszczane okno",
+  "settings.otherWindows": "Pozostałe okna",
+  "settings.snapBarTitle": "Pasek przyciągania"
 }

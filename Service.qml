@@ -74,6 +74,9 @@ Item {
   }
 
   // A bar saw the pointer come back while a window was dragged over it: the window was let go.
+  // The settings tab last open, to open again next time, while the shell runs.
+  property int settingsTab: 0
+
   // Where the window being dragged was before: { address, box: [x, y, width, height] }.
   property var dragFrom: null
 

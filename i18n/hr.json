@@ -78,5 +78,13 @@
   "settings.growHint": "Proširuje aktivni prozor u sljedeću zonu i zadržava zonu u kojoj je počeo; suprotna strelica ga ponovno smanjuje. Backspace to isključuje.",
   "settings.growKeys": "Proširi preko zona",
   "settings.growDefault": "Koristi Super + Ctrl + Alt + Shift",
-  "settings.growSame": "To su tipke za pomicanje između zona, pa je širenje isključeno. Odaberite druge tipke."
+  "settings.growSame": "To su tipke za pomicanje između zona, pa je širenje isključeno. Odaberite druge tipke.",
+  "settings.tabLayouts": "Rasporedi",
+  "settings.tabSizes": "Veličine",
+  "settings.tabBehavior": "Ponašanje",
+  "settings.tabMouse": "Miš",
+  "settings.tabKeyboard": "Tipkovnica",
+  "settings.placedWindow": "Postavljeni prozor",
+  "settings.otherWindows": "Ostali prozori",
+  "settings.snapBarTitle": "Traka za prianjanje"
 }

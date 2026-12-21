@@ -78,5 +78,13 @@
   "settings.growHint": "포커스된 창을 다음 영역까지 늘리고 시작한 영역은 유지합니다. 반대 화살표는 다시 줄입니다. Backspace로 끕니다.",
   "settings.growKeys": "영역 걸쳐 늘리기",
   "settings.growDefault": "Super + Ctrl + Alt + Shift 사용",
-  "settings.growSame": "영역 간 이동 키와 같으므로 늘리기가 꺼져 있습니다. 다른 키를 고르세요."
+  "settings.growSame": "영역 간 이동 키와 같으므로 늘리기가 꺼져 있습니다. 다른 키를 고르세요.",
+  "settings.tabLayouts": "레이아웃",
+  "settings.tabSizes": "크기",
+  "settings.tabBehavior": "동작",
+  "settings.tabMouse": "마우스",
+  "settings.tabKeyboard": "키보드",
+  "settings.placedWindow": "배치하는 창",
+  "settings.otherWindows": "다른 창",
+  "settings.snapBarTitle": "스냅 바"
 }

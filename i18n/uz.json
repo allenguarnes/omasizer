@@ -78,5 +78,13 @@
   "settings.growHint": "Faol oynani keyingi zonagacha kattalashtiradi va boshlangan zonani saqlaydi; teskari strelka uni qayta kichraytiradi. Backspace o‘chiradi.",
   "settings.growKeys": "Zonalar bo‘ylab kattalashtirish",
   "settings.growDefault": "Super + Ctrl + Alt + Shift dan foydalanish",
-  "settings.growSame": "Bular zonalar orasida ko‘chirish tugmalari, shuning uchun kattalashtirish o‘chiq. Boshqa tugmalarni tanlang."
+  "settings.growSame": "Bular zonalar orasida ko‘chirish tugmalari, shuning uchun kattalashtirish o‘chiq. Boshqa tugmalarni tanlang.",
+  "settings.tabLayouts": "Tartiblar",
+  "settings.tabSizes": "Oʻlchamlar",
+  "settings.tabBehavior": "Xatti-harakat",
+  "settings.tabMouse": "Sichqoncha",
+  "settings.tabKeyboard": "Klaviatura",
+  "settings.placedWindow": "Joylashtirilayotgan oyna",
+  "settings.otherWindows": "Boshqa oynalar",
+  "settings.snapBarTitle": "Yopishtirish paneli"
 }

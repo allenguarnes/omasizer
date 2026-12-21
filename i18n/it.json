@@ -78,5 +78,13 @@
   "settings.growHint": "Estende la finestra attiva alla zona successiva mantenendo quella di partenza; la freccia opposta la restringe di nuovo. Backspace lo disattiva.",
   "settings.growKeys": "Estendi sulle zone",
   "settings.growDefault": "Usa Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Questi sono i tasti per spostarsi tra le zone, quindi l'estensione è disattivata. Scegli altri tasti."
+  "settings.growSame": "Questi sono i tasti per spostarsi tra le zone, quindi l'estensione è disattivata. Scegli altri tasti.",
+  "settings.tabLayouts": "Layout",
+  "settings.tabSizes": "Dimensioni",
+  "settings.tabBehavior": "Comportamento",
+  "settings.tabMouse": "Mouse",
+  "settings.tabKeyboard": "Tastiera",
+  "settings.placedWindow": "La finestra posizionata",
+  "settings.otherWindows": "Le altre finestre",
+  "settings.snapBarTitle": "Barra di aggancio"
 }

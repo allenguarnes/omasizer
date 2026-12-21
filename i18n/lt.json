@@ -78,5 +78,13 @@
   "settings.growHint": "Išplečia aktyvų langą į kitą zoną ir palieka zoną, kurioje jis pradėjo; priešinga rodyklė vėl jį sutraukia. Backspace tai išjungia.",
   "settings.growKeys": "Plėsti per zonas",
   "settings.growDefault": "Naudoti Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Tai klavišai judėti tarp zonų, todėl plėtimas išjungtas. Pasirinkite kitus klavišus."
+  "settings.growSame": "Tai klavišai judėti tarp zonų, todėl plėtimas išjungtas. Pasirinkite kitus klavišus.",
+  "settings.tabLayouts": "Išdėstymai",
+  "settings.tabSizes": "Dydžiai",
+  "settings.tabBehavior": "Elgsena",
+  "settings.tabMouse": "Pelė",
+  "settings.tabKeyboard": "Klaviatūra",
+  "settings.placedWindow": "Dedamas langas",
+  "settings.otherWindows": "Kiti langai",
+  "settings.snapBarTitle": "Pritraukimo juosta"
 }

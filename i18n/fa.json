@@ -78,5 +78,13 @@
   "settings.growHint": "پنجرهٔ فعال را تا ناحیهٔ بعدی بزرگ می‌کند و ناحیهٔ شروع را نگه می‌دارد؛ پیکان مخالف دوباره کوچکش می‌کند. Backspace خاموشش می‌کند.",
   "settings.growKeys": "بزرگ کردن در ناحیه‌ها",
   "settings.growDefault": "استفاده از ⁦Super + Ctrl + Alt + Shift⁩",
-  "settings.growSame": "این‌ها کلیدهای جابه‌جایی بین ناحیه‌ها هستند، پس بزرگ کردن خاموش است. کلیدهای دیگری انتخاب کنید."
+  "settings.growSame": "این‌ها کلیدهای جابه‌جایی بین ناحیه‌ها هستند، پس بزرگ کردن خاموش است. کلیدهای دیگری انتخاب کنید.",
+  "settings.tabLayouts": "چیدمان‌ها",
+  "settings.tabSizes": "اندازه‌ها",
+  "settings.tabBehavior": "رفتار",
+  "settings.tabMouse": "ماوس",
+  "settings.tabKeyboard": "صفحه‌کلید",
+  "settings.placedWindow": "پنجره‌ای که جای داده می‌شود",
+  "settings.otherWindows": "پنجره‌های دیگر",
+  "settings.snapBarTitle": "نوار چسباندن"
 }

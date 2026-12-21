@@ -78,5 +78,13 @@
   "settings.growHint": "Разширява фокусирания прозорец в следващата зона и запазва зоната, от която е започнал; обратната стрелка го свива обратно. Backspace го изключва.",
   "settings.growKeys": "Разширяване през зони",
   "settings.growDefault": "Използвай Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Това са клавишите за преместване между зони, затова разширяването е изключено. Изберете други клавиши."
+  "settings.growSame": "Това са клавишите за преместване между зони, затова разширяването е изключено. Изберете други клавиши.",
+  "settings.tabLayouts": "Подредби",
+  "settings.tabSizes": "Размери",
+  "settings.tabBehavior": "Поведение",
+  "settings.tabMouse": "Мишка",
+  "settings.tabKeyboard": "Клавиатура",
+  "settings.placedWindow": "Поставяният прозорец",
+  "settings.otherWindows": "Другите прозорци",
+  "settings.snapBarTitle": "Лента за прилепване"
 }

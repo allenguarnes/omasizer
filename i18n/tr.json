@@ -78,5 +78,13 @@
   "settings.growHint": "Etkin pencereyi sonraki bölgeye kadar büyütür ve başladığı bölgeyi korur; ters ok onu yeniden küçültür. Backspace kapatır.",
   "settings.growKeys": "Bölgeler boyunca büyüt",
   "settings.growDefault": "Super + Ctrl + Alt + Shift kullan",
-  "settings.growSame": "Bunlar bölgeler arasında taşıma tuşları, bu yüzden büyütme kapalı. Başka tuşlar seçin."
+  "settings.growSame": "Bunlar bölgeler arasında taşıma tuşları, bu yüzden büyütme kapalı. Başka tuşlar seçin.",
+  "settings.tabLayouts": "Düzenler",
+  "settings.tabSizes": "Boyutlar",
+  "settings.tabBehavior": "Davranış",
+  "settings.tabMouse": "Fare",
+  "settings.tabKeyboard": "Klavye",
+  "settings.placedWindow": "Yerleştirilen pencere",
+  "settings.otherWindows": "Diğer pencereler",
+  "settings.snapBarTitle": "Yaslama çubuğu"
 }

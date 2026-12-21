@@ -78,5 +78,13 @@
   "settings.growHint": "يوسّع النافذة المركّزة إلى المنطقة التالية ويُبقي المنطقة التي بدأت منها؛ والسهم المعاكس يقلّصها مجددًا. Backspace يوقفه.",
   "settings.growKeys": "التوسيع عبر المناطق",
   "settings.growDefault": "استخدام ⁦Super + Ctrl + Alt + Shift⁩",
-  "settings.growSame": "هذه هي مفاتيح التنقل بين المناطق، لذا التوسيع متوقف. اختر مفاتيح أخرى."
+  "settings.growSame": "هذه هي مفاتيح التنقل بين المناطق، لذا التوسيع متوقف. اختر مفاتيح أخرى.",
+  "settings.tabLayouts": "التخطيطات",
+  "settings.tabSizes": "الأحجام",
+  "settings.tabBehavior": "السلوك",
+  "settings.tabMouse": "الماوس",
+  "settings.tabKeyboard": "لوحة المفاتيح",
+  "settings.placedWindow": "النافذة التي توضع",
+  "settings.otherWindows": "النوافذ الأخرى",
+  "settings.snapBarTitle": "شريط الالتقاط"
 }

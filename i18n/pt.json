@@ -78,5 +78,13 @@
   "settings.growHint": "Expande a janela ativa até à zona seguinte e mantém a zona onde começou; a seta oposta encolhe-a de novo. Backspace desativa.",
   "settings.growKeys": "Expandir pelas zonas",
   "settings.growDefault": "Usar Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Estas são as teclas para mover entre zonas, por isso expandir está desativado. Escolha outras teclas."
+  "settings.growSame": "Estas são as teclas para mover entre zonas, por isso expandir está desativado. Escolha outras teclas.",
+  "settings.tabLayouts": "Disposições",
+  "settings.tabSizes": "Tamanhos",
+  "settings.tabBehavior": "Comportamento",
+  "settings.tabMouse": "Rato",
+  "settings.tabKeyboard": "Teclado",
+  "settings.placedWindow": "A janela posicionada",
+  "settings.otherWindows": "As outras janelas",
+  "settings.snapBarTitle": "Barra de encaixe"
 }

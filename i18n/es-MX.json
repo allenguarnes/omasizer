@@ -78,5 +78,13 @@
   "settings.growHint": "Extiende la ventana activa a la siguiente zona y conserva la zona donde empezó; la flecha contraria la vuelve a encoger. Retroceso lo desactiva.",
   "settings.growKeys": "Extender por zonas",
   "settings.growDefault": "Usar Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Estas son las teclas para moverse entre zonas, así que extender está desactivado. Elige otras teclas."
+  "settings.growSame": "Estas son las teclas para moverse entre zonas, así que extender está desactivado. Elige otras teclas.",
+  "settings.tabLayouts": "Distribuciones",
+  "settings.tabSizes": "Tamaños",
+  "settings.tabBehavior": "Comportamiento",
+  "settings.tabMouse": "Mouse",
+  "settings.tabKeyboard": "Teclado",
+  "settings.placedWindow": "La ventana colocada",
+  "settings.otherWindows": "Las demás ventanas",
+  "settings.snapBarTitle": "Barra de acople"
 }

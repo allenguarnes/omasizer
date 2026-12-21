@@ -78,5 +78,13 @@
   "settings.growHint": "Lässt das fokussierte Fenster in die nächste Zone wachsen und behält die Zone, in der es begann; der Gegenpfeil schrumpft es wieder. Backspace schaltet es aus.",
   "settings.growKeys": "Über Zonen wachsen",
   "settings.growDefault": "Super + Ctrl + Alt + Shift verwenden",
-  "settings.growSame": "Das sind die Tasten zum Verschieben zwischen Zonen, daher ist das Wachsen aus. Wähle andere Tasten."
+  "settings.growSame": "Das sind die Tasten zum Verschieben zwischen Zonen, daher ist das Wachsen aus. Wähle andere Tasten.",
+  "settings.tabLayouts": "Layouts",
+  "settings.tabSizes": "Größen",
+  "settings.tabBehavior": "Verhalten",
+  "settings.tabMouse": "Maus",
+  "settings.tabKeyboard": "Tastatur",
+  "settings.placedWindow": "Das platzierte Fenster",
+  "settings.otherWindows": "Die anderen Fenster",
+  "settings.snapBarTitle": "Snap-Leiste"
 }

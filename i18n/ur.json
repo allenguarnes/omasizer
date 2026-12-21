@@ -78,5 +78,13 @@
   "settings.growHint": "فوکس والی ونڈو کو اگلے زون تک بڑا کرتا ہے اور شروع والا زون برقرار رکھتا ہے؛ الٹا تیر اسے دوبارہ چھوٹا کرتا ہے۔ Backspace اسے بند کرتا ہے۔",
   "settings.growKeys": "زونز پر بڑا کریں",
   "settings.growDefault": "⁦Super + Ctrl + Alt + Shift⁩ استعمال کریں",
-  "settings.growSame": "یہ زونز کے درمیان منتقل کرنے والی کلیدیں ہیں، اس لیے بڑا کرنا بند ہے۔ دوسری کلیدیں چنیں۔"
+  "settings.growSame": "یہ زونز کے درمیان منتقل کرنے والی کلیدیں ہیں، اس لیے بڑا کرنا بند ہے۔ دوسری کلیدیں چنیں۔",
+  "settings.tabLayouts": "لے آؤٹس",
+  "settings.tabSizes": "سائز",
+  "settings.tabBehavior": "رویہ",
+  "settings.tabMouse": "ماؤس",
+  "settings.tabKeyboard": "کی بورڈ",
+  "settings.placedWindow": "رکھی جانے والی ونڈو",
+  "settings.otherWindows": "دوسری ونڈوز",
+  "settings.snapBarTitle": "اسنیپ بار"
 }

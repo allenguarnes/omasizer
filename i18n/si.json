@@ -78,5 +78,13 @@
   "settings.growHint": "නාභිගත කවුළුව ඊළඟ කලාපය දක්වා විශාල කර ආරම්භක කලාපය තබා ගනී; ප්‍රතිවිරුද්ධ ඊතලය එය නැවත කුඩා කරයි. Backspace එය අක්‍රිය කරයි.",
   "settings.growKeys": "කලාප හරහා විශාල කරන්න",
   "settings.growDefault": "Super + Ctrl + Alt + Shift භාවිත කරන්න",
-  "settings.growSame": "මේවා කලාප අතර ගෙන යන යතුරු නිසා විශාල කිරීම අක්‍රියයි. වෙනත් යතුරු තෝරන්න."
+  "settings.growSame": "මේවා කලාප අතර ගෙන යන යතුරු නිසා විශාල කිරීම අක්‍රියයි. වෙනත් යතුරු තෝරන්න.",
+  "settings.tabLayouts": "සැකැස්ම්",
+  "settings.tabSizes": "ප්‍රමාණ",
+  "settings.tabBehavior": "හැසිරීම",
+  "settings.tabMouse": "මූසිකය",
+  "settings.tabKeyboard": "යතුරු පුවරුව",
+  "settings.placedWindow": "තබන කවුළුව",
+  "settings.otherWindows": "අනෙක් කවුළු",
+  "settings.snapBarTitle": "ස්නැප් තීරුව"
 }

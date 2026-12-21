@@ -78,5 +78,13 @@
   "settings.growHint": "Hupanua dirisha linalotumika hadi kanda inayofuata na kubaki na kanda lilipoanzia; mshale wa kinyume hulipunguza tena. Backspace huzima.",
   "settings.growKeys": "Panua kwenye kanda",
   "settings.growDefault": "Tumia Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Hizi ni vitufe vya kuhamisha kati ya kanda, kwa hivyo kupanua kumezimwa. Chagua vitufe vingine."
+  "settings.growSame": "Hizi ni vitufe vya kuhamisha kati ya kanda, kwa hivyo kupanua kumezimwa. Chagua vitufe vingine.",
+  "settings.tabLayouts": "Mipangilio",
+  "settings.tabSizes": "Ukubwa",
+  "settings.tabBehavior": "Tabia",
+  "settings.tabMouse": "Kipanya",
+  "settings.tabKeyboard": "Kibodi",
+  "settings.placedWindow": "Dirisha linalowekwa",
+  "settings.otherWindows": "Madirisha mengine",
+  "settings.snapBarTitle": "Upau wa kupachika"
 }

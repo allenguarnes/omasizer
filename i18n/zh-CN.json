@@ -78,5 +78,13 @@
   "settings.growHint": "将焦点窗口扩展到下一个区域，并保留它起始的区域；反方向键会再缩回。Backspace 关闭此功能。",
   "settings.growKeys": "跨区域扩展",
   "settings.growDefault": "使用 Super + Ctrl + Alt + Shift",
-  "settings.growSame": "这些是在区域间移动的按键，因此扩展已关闭。请选择其他按键。"
+  "settings.growSame": "这些是在区域间移动的按键，因此扩展已关闭。请选择其他按键。",
+  "settings.tabLayouts": "布局",
+  "settings.tabSizes": "尺寸",
+  "settings.tabBehavior": "行为",
+  "settings.tabMouse": "鼠标",
+  "settings.tabKeyboard": "键盘",
+  "settings.placedWindow": "放置的窗口",
+  "settings.otherWindows": "其他窗口",
+  "settings.snapBarTitle": "贴靠栏"
 }

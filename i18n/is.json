@@ -78,5 +78,13 @@
   "settings.growHint": "Stækkar virka gluggann inn í næsta svæði og heldur svæðinu sem hann byrjaði í; gagnstæða örin minnkar hann aftur. Backspace slekkur á því.",
   "settings.growKeys": "Stækka yfir svæði",
   "settings.growDefault": "Nota Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Þetta eru lyklarnir til að færa milli svæða, svo stækkun er óvirk. Veldu aðra lykla."
+  "settings.growSame": "Þetta eru lyklarnir til að færa milli svæða, svo stækkun er óvirk. Veldu aðra lykla.",
+  "settings.tabLayouts": "Skipanir",
+  "settings.tabSizes": "Stærðir",
+  "settings.tabBehavior": "Hegðun",
+  "settings.tabMouse": "Mús",
+  "settings.tabKeyboard": "Lyklaborð",
+  "settings.placedWindow": "Glugginn sem er settur",
+  "settings.otherWindows": "Hinir gluggarnir",
+  "settings.snapBarTitle": "Smellustika"
 }

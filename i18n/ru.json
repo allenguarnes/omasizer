@@ -78,5 +78,13 @@
   "settings.growHint": "Растягивает активное окно до следующей зоны, сохраняя зону, с которой оно начало; обратная стрелка снова сжимает его. Backspace отключает.",
   "settings.growKeys": "Растянуть по зонам",
   "settings.growDefault": "Использовать Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Это клавиши перемещения между зонами, поэтому растягивание отключено. Выберите другие клавиши."
+  "settings.growSame": "Это клавиши перемещения между зонами, поэтому растягивание отключено. Выберите другие клавиши.",
+  "settings.tabLayouts": "Раскладки",
+  "settings.tabSizes": "Размеры",
+  "settings.tabBehavior": "Поведение",
+  "settings.tabMouse": "Мышь",
+  "settings.tabKeyboard": "Клавиатура",
+  "settings.placedWindow": "Размещаемое окно",
+  "settings.otherWindows": "Остальные окна",
+  "settings.snapBarTitle": "Панель привязки"
 }

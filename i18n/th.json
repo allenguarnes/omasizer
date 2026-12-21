@@ -78,5 +78,13 @@
   "settings.growHint": "ขยายหน้าต่างที่โฟกัสไปยังโซนถัดไปโดยคงโซนที่เริ่มไว้ ลูกศรฝั่งตรงข้ามจะย่อกลับ Backspace ปิดการใช้งาน",
   "settings.growKeys": "ขยายข้ามโซน",
   "settings.growDefault": "ใช้ Super + Ctrl + Alt + Shift",
-  "settings.growSame": "นี่คือปุ่มสำหรับย้ายระหว่างโซน จึงปิดการขยาย เลือกปุ่มอื่น"
+  "settings.growSame": "นี่คือปุ่มสำหรับย้ายระหว่างโซน จึงปิดการขยาย เลือกปุ่มอื่น",
+  "settings.tabLayouts": "เค้าโครง",
+  "settings.tabSizes": "ขนาด",
+  "settings.tabBehavior": "ลักษณะการทำงาน",
+  "settings.tabMouse": "เมาส์",
+  "settings.tabKeyboard": "คีย์บอร์ด",
+  "settings.placedWindow": "หน้าต่างที่วาง",
+  "settings.otherWindows": "หน้าต่างอื่น",
+  "settings.snapBarTitle": "แถบสแนป"
 }

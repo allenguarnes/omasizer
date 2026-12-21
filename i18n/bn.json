@@ -78,5 +78,13 @@
   "settings.growHint": "ফোকাস করা উইন্ডোকে পরের জোনে বড় করে এবং শুরুর জোনটি রাখে; উল্টো তীর আবার ছোট করে। Backspace এটি বন্ধ করে।",
   "settings.growKeys": "জোন জুড়ে বড় করা",
   "settings.growDefault": "Super + Ctrl + Alt + Shift ব্যবহার করুন",
-  "settings.growSame": "এগুলো জোনের মধ্যে সরানোর কী, তাই বড় করা বন্ধ। অন্য কী বেছে নিন।"
+  "settings.growSame": "এগুলো জোনের মধ্যে সরানোর কী, তাই বড় করা বন্ধ। অন্য কী বেছে নিন।",
+  "settings.tabLayouts": "লেআউট",
+  "settings.tabSizes": "আকার",
+  "settings.tabBehavior": "আচরণ",
+  "settings.tabMouse": "মাউস",
+  "settings.tabKeyboard": "কীবোর্ড",
+  "settings.placedWindow": "যে উইন্ডো বসানো হচ্ছে",
+  "settings.otherWindows": "অন্যান্য উইন্ডো",
+  "settings.snapBarTitle": "স্ন্যাপ বার"
 }

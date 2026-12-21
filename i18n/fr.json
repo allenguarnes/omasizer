@@ -78,5 +78,13 @@
   "settings.growHint": "Agrandit la fenêtre active jusqu’à la zone suivante en gardant celle où elle a commencé ; la flèche opposée la réduit à nouveau. Retour arrière le désactive.",
   "settings.growKeys": "Agrandir sur les zones",
   "settings.growDefault": "Utiliser Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Ce sont les touches pour passer d’une zone à l’autre, donc l’agrandissement est désactivé. Choisissez d’autres touches."
+  "settings.growSame": "Ce sont les touches pour passer d’une zone à l’autre, donc l’agrandissement est désactivé. Choisissez d’autres touches.",
+  "settings.tabLayouts": "Dispositions",
+  "settings.tabSizes": "Tailles",
+  "settings.tabBehavior": "Comportement",
+  "settings.tabMouse": "Souris",
+  "settings.tabKeyboard": "Clavier",
+  "settings.placedWindow": "La fenêtre placée",
+  "settings.otherWindows": "Les autres fenêtres",
+  "settings.snapBarTitle": "Barre d'ancrage"
 }

@@ -78,5 +78,13 @@
   "settings.growHint": "A fókuszban lévő ablakot a következő zónába növeli, és megtartja a kiinduló zónát; az ellenkező nyíl visszazsugorítja. A Backspace kikapcsolja.",
   "settings.growKeys": "Növelés zónákra",
   "settings.growDefault": "Super + Ctrl + Alt + Shift használata",
-  "settings.growSame": "Ezek a zónák közötti mozgatás billentyűi, ezért a növelés ki van kapcsolva. Válasszon másikat."
+  "settings.growSame": "Ezek a zónák közötti mozgatás billentyűi, ezért a növelés ki van kapcsolva. Válasszon másikat.",
+  "settings.tabLayouts": "Elrendezések",
+  "settings.tabSizes": "Méretek",
+  "settings.tabBehavior": "Működés",
+  "settings.tabMouse": "Egér",
+  "settings.tabKeyboard": "Billentyűzet",
+  "settings.placedWindow": "Az elhelyezett ablak",
+  "settings.otherWindows": "A többi ablak",
+  "settings.snapBarTitle": "Illesztősáv"
 }

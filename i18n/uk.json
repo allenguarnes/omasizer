@@ -78,5 +78,13 @@
   "settings.growHint": "Розтягує активне вікно до наступної зони, зберігаючи зону, з якої воно почало; протилежна стрілка знову стискає його. Backspace вимикає.",
   "settings.growKeys": "Розтягнути на зони",
   "settings.growDefault": "Використати Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Це клавіші переміщення між зонами, тому розтягування вимкнено. Виберіть інші клавіші."
+  "settings.growSame": "Це клавіші переміщення між зонами, тому розтягування вимкнено. Виберіть інші клавіші.",
+  "settings.tabLayouts": "Схеми",
+  "settings.tabSizes": "Розміри",
+  "settings.tabBehavior": "Поведінка",
+  "settings.tabMouse": "Миша",
+  "settings.tabKeyboard": "Клавіатура",
+  "settings.placedWindow": "Розміщуване вікно",
+  "settings.otherWindows": "Інші вікна",
+  "settings.snapBarTitle": "Панель прилипання"
 }

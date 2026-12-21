@@ -78,5 +78,13 @@
   "settings.growHint": "கவனத்திலுள்ள சாளரத்தை அடுத்த மண்டலம் வரை பெரிதாக்கி, தொடங்கிய மண்டலத்தை வைத்திருக்கும்; எதிர் அம்பு மீண்டும் சுருக்கும். Backspace அணைக்கும்.",
   "settings.growKeys": "மண்டலங்களில் பெரிதாக்கு",
   "settings.growDefault": "Super + Ctrl + Alt + Shift ஐப் பயன்படுத்து",
-  "settings.growSame": "இவை மண்டலங்களுக்கு இடையே நகர்த்தும் விசைகள், எனவே பெரிதாக்குதல் அணைக்கப்பட்டுள்ளது. வேறு விசைகளைத் தேர்வுசெய்யவும்."
+  "settings.growSame": "இவை மண்டலங்களுக்கு இடையே நகர்த்தும் விசைகள், எனவே பெரிதாக்குதல் அணைக்கப்பட்டுள்ளது. வேறு விசைகளைத் தேர்வுசெய்யவும்.",
+  "settings.tabLayouts": "தளவமைப்புகள்",
+  "settings.tabSizes": "அளவுகள்",
+  "settings.tabBehavior": "நடத்தை",
+  "settings.tabMouse": "சுட்டி",
+  "settings.tabKeyboard": "விசைப்பலகை",
+  "settings.placedWindow": "வைக்கப்படும் சாளரம்",
+  "settings.otherWindows": "பிற சாளரங்கள்",
+  "settings.snapBarTitle": "ஸ்நாப் பட்டை"
 }

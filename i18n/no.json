@@ -78,5 +78,13 @@
   "settings.growHint": "Utvider det aktive vinduet inn i neste sone og beholder sonen det startet i; motsatt pil krymper det igjen. Backspace slår det av.",
   "settings.growKeys": "Utvid over soner",
   "settings.growDefault": "Bruk Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Dette er tastene for å flytte mellom soner, så utvidelse er slått av. Velg andre taster."
+  "settings.growSame": "Dette er tastene for å flytte mellom soner, så utvidelse er slått av. Velg andre taster.",
+  "settings.tabLayouts": "Oppsett",
+  "settings.tabSizes": "Størrelser",
+  "settings.tabBehavior": "Atferd",
+  "settings.tabMouse": "Mus",
+  "settings.tabKeyboard": "Tastatur",
+  "settings.placedWindow": "Det plasserte vinduet",
+  "settings.otherWindows": "De andre vinduene",
+  "settings.snapBarTitle": "Festelinje"
 }

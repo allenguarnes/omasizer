@@ -78,5 +78,13 @@
   "settings.growHint": "Μεγαλώνει το εστιασμένο παράθυρο στην επόμενη ζώνη και κρατά τη ζώνη από την οποία ξεκίνησε· το αντίθετο βέλος το μικραίνει ξανά. Το Backspace το απενεργοποιεί.",
   "settings.growKeys": "Μεγέθυνση σε ζώνες",
   "settings.growDefault": "Χρήση Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Αυτά είναι τα πλήκτρα μετακίνησης μεταξύ ζωνών, οπότε το μεγάλωμα είναι ανενεργό. Επιλέξτε άλλα πλήκτρα."
+  "settings.growSame": "Αυτά είναι τα πλήκτρα μετακίνησης μεταξύ ζωνών, οπότε το μεγάλωμα είναι ανενεργό. Επιλέξτε άλλα πλήκτρα.",
+  "settings.tabLayouts": "Διατάξεις",
+  "settings.tabSizes": "Μεγέθη",
+  "settings.tabBehavior": "Συμπεριφορά",
+  "settings.tabMouse": "Ποντίκι",
+  "settings.tabKeyboard": "Πληκτρολόγιο",
+  "settings.placedWindow": "Το παράθυρο που τοποθετείται",
+  "settings.otherWindows": "Τα άλλα παράθυρα",
+  "settings.snapBarTitle": "Γραμμή προσκόλλησης"
 }

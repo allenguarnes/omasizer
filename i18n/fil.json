@@ -78,5 +78,13 @@
   "settings.growHint": "Pinalalaki ang naka-focus na window sa susunod na zone at pinananatili ang zone kung saan ito nagsimula; pinaliliit ito muli ng kabilang arrow. Pinapatay ito ng Backspace.",
   "settings.growKeys": "Palakihin sa mga zone",
   "settings.growDefault": "Gamitin ang Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Ito ang mga key para lumipat sa pagitan ng mga zone, kaya naka-off ang pagpapalaki. Pumili ng ibang key."
+  "settings.growSame": "Ito ang mga key para lumipat sa pagitan ng mga zone, kaya naka-off ang pagpapalaki. Pumili ng ibang key.",
+  "settings.tabLayouts": "Mga layout",
+  "settings.tabSizes": "Mga laki",
+  "settings.tabBehavior": "Gawi",
+  "settings.tabMouse": "Mouse",
+  "settings.tabKeyboard": "Keyboard",
+  "settings.placedWindow": "Ang window na inilalagay",
+  "settings.otherWindows": "Ang ibang window",
+  "settings.snapBarTitle": "Snap bar"
 }

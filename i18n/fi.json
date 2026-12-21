@@ -78,5 +78,13 @@
   "settings.growHint": "Kasvattaa aktiivisen ikkunan seuraavaan alueeseen ja pitää alueen, josta se alkoi; vastakkainen nuoli pienentää sen takaisin. Askelpalautin poistaa sen käytöstä.",
   "settings.growKeys": "Kasvata alueiden yli",
   "settings.growDefault": "Käytä Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Nämä ovat alueiden välillä siirtämisen näppäimet, joten kasvattaminen on pois päältä. Valitse muut näppäimet."
+  "settings.growSame": "Nämä ovat alueiden välillä siirtämisen näppäimet, joten kasvattaminen on pois päältä. Valitse muut näppäimet.",
+  "settings.tabLayouts": "Asettelut",
+  "settings.tabSizes": "Koot",
+  "settings.tabBehavior": "Toiminta",
+  "settings.tabMouse": "Hiiri",
+  "settings.tabKeyboard": "Näppäimistö",
+  "settings.placedWindow": "Sijoitettava ikkuna",
+  "settings.otherWindows": "Muut ikkunat",
+  "settings.snapBarTitle": "Kiinnityspalkki"
 }

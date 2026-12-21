@@ -78,5 +78,13 @@
   "settings.growHint": "Méadaíonn sé an fhuinneog fhócasaithe isteach sa chéad chrios eile agus coinníonn sé an crios inar thosaigh sí; laghdaíonn an tsaighead eile arís í. Múchann Backspace é.",
   "settings.growKeys": "Méadaigh thar chriosanna",
   "settings.growDefault": "Úsáid Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Seo iad na heochracha chun bogadh idir criosanna, mar sin tá méadú múchta. Roghnaigh eochracha eile."
+  "settings.growSame": "Seo iad na heochracha chun bogadh idir criosanna, mar sin tá méadú múchta. Roghnaigh eochracha eile.",
+  "settings.tabLayouts": "Leaganacha amach",
+  "settings.tabSizes": "Méideanna",
+  "settings.tabBehavior": "Iompar",
+  "settings.tabMouse": "Luch",
+  "settings.tabKeyboard": "Méarchlár",
+  "settings.placedWindow": "An fhuinneog a chuirtear",
+  "settings.otherWindows": "Na fuinneoga eile",
+  "settings.snapBarTitle": "Barra snap"
 }

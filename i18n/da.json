@@ -78,5 +78,13 @@
   "settings.growHint": "Udvider det aktive vindue ind i næste zone og beholder zonen, det startede i; den modsatte pil gør det mindre igen. Backspace slår det fra.",
   "settings.growKeys": "Udvid over zoner",
   "settings.growDefault": "Brug Super + Ctrl + Alt + Shift",
-  "settings.growSame": "Det er tasterne til at flytte mellem zoner, så udvidelse er slået fra. Vælg andre taster."
+  "settings.growSame": "Det er tasterne til at flytte mellem zoner, så udvidelse er slået fra. Vælg andre taster.",
+  "settings.tabLayouts": "Layouts",
+  "settings.tabSizes": "Størrelser",
+  "settings.tabBehavior": "Adfærd",
+  "settings.tabMouse": "Mus",
+  "settings.tabKeyboard": "Tastatur",
+  "settings.placedWindow": "Det placerede vindue",
+  "settings.otherWindows": "De andre vinduer",
+  "settings.snapBarTitle": "Snap-bjælke"
 }

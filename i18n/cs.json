@@ -78,5 +78,13 @@
   "settings.growHint": "Roztáhne aktivní okno do další zóny a ponechá zónu, kde začalo; opačná šipka ho zase zmenší. Backspace to vypne.",
   "settings.growKeys": "Roztáhnout přes zóny",
   "settings.growDefault": "Použít Super + Ctrl + Alt + Shift",
-  "settings.growSame": "To jsou klávesy pro přesun mezi zónami, takže roztahování je vypnuté. Zvolte jiné klávesy."
+  "settings.growSame": "To jsou klávesy pro přesun mezi zónami, takže roztahování je vypnuté. Zvolte jiné klávesy.",
+  "settings.tabLayouts": "Rozložení",
+  "settings.tabSizes": "Velikosti",
+  "settings.tabBehavior": "Chování",
+  "settings.tabMouse": "Myš",
+  "settings.tabKeyboard": "Klávesnice",
+  "settings.placedWindow": "Umísťované okno",
+  "settings.otherWindows": "Ostatní okna",
+  "settings.snapBarTitle": "Lišta přichycení"
 }
