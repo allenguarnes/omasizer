@@ -57,6 +57,8 @@
 # with the zone of the layout it is in now, if any. With --minimized the windows minimized
 # from this workspace are offered too, after the others, and count as windows that could
 # follow. Not asking, it does what it would without --assist.
+# --from gives where a window dragged to the snap bar was before the drag, as x,y,width,height in
+# logical pixels: the place it leaves, for the swap and as the place to restore it to.
 # --alone places one window the user chose: it swaps, reflows and focuses nothing, and raises
 # the window so it shows in its zone; a minimized one comes back from the dock first.
 # --reflow reflows as if the setting were on. After the choosing, --chosen names the windows
@@ -89,7 +91,7 @@ fi
 usage() {
   echo "Usage: omasizer <width> <height> [window-address]" >&2
   echo "       omasizer [--layout <zones-json>] --zone <x> <y> <width> <height> [window-address]" >&2
-  echo "       omasizer [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json>]] --layout <zones-json> --span <first> <last> [window-address]" >&2
+  echo "       omasizer [--from <x,y,width,height>] [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json>]] --layout <zones-json> --span <first> <last> [window-address]" >&2
   echo "       omasizer --move <left|right|up|down> <layouts-json> [window-address]" >&2
   echo "       omasizer --grow <left|right|up|down> <layouts-json> [window-address]" >&2
   echo "       omasizer --restore [window-address]" >&2
@@ -139,6 +141,13 @@ geometry='
   def remembered($id): if type == "array" then { zones: ., span: null }
     elif type == "object" and (.zones | type) == "array" and (.stableId == null or .stableId == $id) then . else null end;'
 
+from=""
+if [[ ${1:-} == --from ]]; then
+  [[ ${2:-} =~ ^-?[0-9]{1,6},-?[0-9]{1,6},[0-9]{1,6},[0-9]{1,6}$ ]] || usage
+  from="[$2]"
+  shift 2
+fi
+
 # At most one of these, and only with --layout and --span.
 assist="" assist_minimized="" alone="" force_reflow="" chosen="null"
 case ${1:-} in
@@ -160,7 +169,7 @@ case ${1:-} in
   fi
   ;;
 esac
-[[ -z $assist$alone$force_reflow || (${1:-} == --layout && ${3:-} == --span) ]] || usage
+[[ -z $from$assist$alone$force_reflow || (${1:-} == --layout && ${3:-} == --span) ]] || usage
 
 layout="" span="" trail=""
 if [[ ${1:-} == --layout ]]; then
@@ -343,6 +352,8 @@ minimize() {
 }
 
 box=$(jq -c '[.at[0], .at[1], .size[0], .size[1]]' <<<"$client")
+# Dragged to the snap bar, the window is where it was let go: the place it leaves is where it was.
+[[ -n $from ]] && box=$from
 
 # Settling: find the workspace's layout and the zone of it to drop the window into.
 settling="" refocus="" arrowed=""

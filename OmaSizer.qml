@@ -55,6 +55,8 @@ Item {
   property var assistChosen: []
   property int assistPick: 0
   property string assistTag: ""
+  // An offer the snap bar handed over, waiting for the overlay to be on a screen.
+  property string pendingOffer: ""
 
   readonly property string pluginDir: Qt.resolvedUrl(".").toString().replace(/^file:\/\//, "")
   readonly property string placesPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/nonexistent") + "/omasizer-restore.json"
@@ -120,6 +122,44 @@ Item {
       return
     }
 
+    // The snap bar sends { choose: { plan, zones, first, last } } once bin/omasizer has put a window
+    // in zones first to last of a layout and offers to choose which windows go in its other zones.
+    if (payload.choose && typeof payload.choose === "object") {
+      var choose = payload.choose
+      var valid = Array.isArray(choose.zones) && choose.zones.length > 1 && choose.zones.length <= 16
+        && choose.zones.every(function(z) { return Array.isArray(z) && z.length === 4 && z.every(function(n) { return typeof n === "number" && isFinite(n) && n >= 0 && n <= 1 }) })
+        && Number.isInteger(choose.first) && Number.isInteger(choose.last)
+        && choose.first >= 0 && choose.first < choose.zones.length && choose.last >= 0 && choose.last < choose.zones.length
+        && root.validAssist(choose.plan)
+      // Settings left open keep their edits.
+      if (!valid || !root.service || typeof root.service.run !== "function" || (root.opened && root.view === "settings")) {
+        if (!root.opened) root.dismiss()
+        return
+      }
+      root.address = ""
+      root.atCursor = false
+      root.cursorX = 0
+      root.cursorY = 0
+      root.windowWidth = 0
+      root.windowHeight = 0
+      root.restoreAddress = ""
+      root.restorePlace = null
+      root.selectedIndex = 0
+      root.spanAnchor = -1
+      hoverGate.reset()
+      root.assistLayout = choose.zones
+      root.assistSpan = [choose.first, choose.last]
+      root.assistTag = ""
+      root.assist = null
+      root.view = "assist"
+      root.opened = true
+      // The offer names its screen, so it waits for the overlay to be on one.
+      root.pendingOffer = JSON.stringify(choose.plan)
+      offerTimeout.restart()
+      root.offerWhenReady()
+      return
+    }
+
     // hypr/omasizer.lua sends every titlebar and border right-click; the settings decide which open the menu.
     if ((payload.zone === "titlebar" && !root.settings.titlebarClick)
         || (payload.zone === "border" && !root.settings.borderClick)) {
@@ -166,6 +206,7 @@ Item {
 
   function close() {
     root.opened = false
+    root.pendingOffer = ""
   }
 
   function dismiss() {
@@ -193,16 +234,7 @@ Item {
       command = command.concat(["--layout", JSON.stringify(zones), "--span", String(first), String(item.zone)])
       // Choosing which windows go where: the service runs it, and answers with the choice, if any.
       if (root.settings.assist && zones.length > 1 && root.service && typeof root.service.run === "function") {
-        command.splice(1, 0, "--assist", root.settings.assistCrowded ? "crowded" : "always")
-        if (root.settings.assistMinimized) command.splice(3, 0, "--minimized")
-        if (root.address) command.push(root.address)
-        root.assistLayout = zones
-        root.assistSpan = [first, item.zone]
-        root.assistTag = "assist-" + Date.now() + "-" + Math.floor(Math.random() * 1e6)
-        root.assist = null
-        root.view = "assist"
-        Qt.callLater(function() { assistKeys.forceActiveFocus() })
-        root.service.run(command, root.assistTag)
+        root.beginAssist(zones, first, item.zone, root.settings.assistCrowded ? "crowded" : "always", root.settings.assistMinimized)
         return
       }
     } else if (preset) command = command.concat([String(preset.width), String(preset.height)])
@@ -211,6 +243,22 @@ Item {
     root.dismiss()
     // Detached, so it outlives the overlay; bin/omasizer runs one at a time and caps each run at 5 s.
     Quickshell.execDetached(command)
+  }
+
+  // Places the window (root.address, or the focused one) in zones first to last of a layout, and
+  // asks bin/omasizer which windows could go in the layout's other zones: "always" or "crowded".
+  function beginAssist(zones, first, last, mode, minimized) {
+    var command = [root.pluginDir + "bin/omasizer", "--assist", mode]
+    if (minimized) command.push("--minimized")
+    command = command.concat(["--layout", JSON.stringify(zones), "--span", String(first), String(last)])
+    if (root.address) command.push(root.address)
+    root.assistLayout = zones
+    root.assistSpan = [first, last]
+    root.assistTag = "assist-" + Date.now() + "-" + Math.floor(Math.random() * 1e6)
+    root.assist = null
+    root.view = "assist"
+    Qt.callLater(function() { assistKeys.forceActiveFocus() })
+    root.service.run(command, root.assistTag)
   }
 
   // The choice bin/omasizer offered, checked as strictly as it was made: boxes of four numbers,
@@ -225,6 +273,24 @@ Item {
       && Array.isArray(plan.windows) && plan.windows.length > 0 && plan.windows.every(function(w) {
         return !!w && address.test(String(w.address)) && (w.zone === null || w.zone === undefined || (Number.isInteger(w.zone) && w.zone >= 0 && w.zone < plan.zones.length))
       })
+  }
+
+  function offerWhenReady() {
+    if (!root.pendingOffer || !panel.targetMonitor) return
+    var offer = root.pendingOffer
+    root.pendingOffer = ""
+    offerTimeout.stop()
+    if (root.opened && root.view === "assist" && !root.assist) root.startAssist(offer)
+  }
+
+  // An overlay that never reaches a screen gives up on the offer.
+  Timer {
+    id: offerTimeout
+    interval: 3000
+    onTriggered: if (root.pendingOffer) {
+      root.pendingOffer = ""
+      root.dismiss()
+    }
   }
 
   // Nothing to choose, or a choice for another screen than the one showing the overlay: the window
@@ -367,6 +433,7 @@ Item {
   OverlayWindow {
     id: panel
     shown: root.opened
+    onTargetMonitorChanged: root.offerWhenReady()
     WlrLayershell.namespace: "omasizer"
 
     // A right-click menu reads as part of the window it came from, so it skips the scrim.

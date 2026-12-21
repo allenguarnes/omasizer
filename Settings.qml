@@ -29,6 +29,8 @@ Column {
   property bool assist: false
   property bool assistCrowded: false
   property bool assistMinimized: false
+  property bool snapBar: false
+  property bool snapBarHover: true
   property string shortcut: ""
   // OmaSizer's service: it registers the shortcut and knows what else is bound.
   property var service: null
@@ -79,7 +81,8 @@ Column {
   function trySave() {
     if (root.valid) root.saved({ presets: Presets.sanitize(root.draft), center: root.center, clamp: root.clamp,
       titlebarClick: root.titlebarClick, borderClick: root.borderClick, swap: root.swap, reflow: root.reflow, overflow: root.overflow,
-      assist: root.assist, assistCrowded: root.assistCrowded, assistMinimized: root.assistMinimized, shortcut: root.shortcut, moveKeys: root.moveKeys, growKeys: root.growKeys, layouts: root.layouts,
+      assist: root.assist, assistCrowded: root.assistCrowded, assistMinimized: root.assistMinimized,
+      snapBar: root.snapBar, snapBarHover: root.snapBarHover, shortcut: root.shortcut, moveKeys: root.moveKeys, growKeys: root.growKeys, layouts: root.layouts,
       outerGap: Number(root.outerGap), innerGap: Number(root.innerGap) })
   }
 
@@ -103,6 +106,8 @@ Column {
     root.assist = settings.assist
     root.assistCrowded = settings.assistCrowded
     root.assistMinimized = settings.assistMinimized
+    root.snapBar = settings.snapBar
+    root.snapBarHover = settings.snapBarHover
     root.shortcut = settings.shortcut
     root.moveKeys = settings.moveKeys
     root.growKeys = settings.growKeys
@@ -607,6 +612,45 @@ Column {
           font.pixelSize: Style.font.bodySmall
           opacity: 0.6
           text: root.strings.t("settings.assistHint").arg(root.strings.t("settings.overflow"))
+        }
+      }
+    }
+
+    // The snap bar at the top of the screen, for dragged windows and, if wanted, for pointing at.
+    SwitchRow { key: "snapBar"; text: root.strings.t("settings.snapBar") }
+
+    Item {
+      width: root.width
+      height: snapBarColumn.implicitHeight
+      enabled: root.snapBar
+      opacity: enabled ? 1 : 0.4
+
+      Rectangle {
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.leftMargin: Style.space(6)
+        width: Math.max(1, Style.space(2))
+        radius: width / 2
+        color: Commons.Color.menu.text
+        opacity: 0.3
+      }
+
+      Column {
+        id: snapBarColumn
+        anchors.left: parent.left
+        anchors.leftMargin: Style.space(20)
+        anchors.right: parent.right
+        spacing: Style.spacing.sm
+
+        SwitchRow { width: parent.width; key: "snapBarHover"; text: root.strings.t("settings.snapBarHover") }
+
+        Label {
+          width: parent.width
+          wrapMode: Text.WordWrap
+          font.pixelSize: Style.font.bodySmall
+          opacity: 0.6
+          text: root.strings.t("settings.snapBarHint").arg(root.strings.t("settings.assist"))
         }
       }
     }

@@ -43,10 +43,10 @@ assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", layouts: [
 assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", layouts: [] }] }).layouts, [])
 
 // A saved entry wins, with invalid presets dropped and an empty list kept empty.
-assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", center: false, clamp: false, titlebarClick: false, borderClick: false, swap: false, reflow: true, overflow: "cascade", assist: true, assistCrowded: true, assistMinimized: true, presets: [
+assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", center: false, clamp: false, titlebarClick: false, borderClick: false, swap: false, reflow: true, overflow: "cascade", assist: true, assistCrowded: true, assistMinimized: true, snapBar: true, snapBarHover: false, presets: [
   { width: 800, height: 600 }, { width: "x", height: 1 }, { width: -5, height: 5 }, { width: 1.5, height: 2 },
   { width: 20000, height: 5 }, { label: "Big", width: "1920", height: 1080 }
-] }] }), { presets: [{ label: "", width: 800, height: 600 }, { label: "Big", width: 1920, height: 1080 }], center: false, clamp: false, titlebarClick: false, borderClick: false, swap: false, reflow: true, overflow: "cascade", assist: true, assistCrowded: true, assistMinimized: true, layouts: read({}).layouts, outerGap: null, innerGap: null, shortcut: "SUPER + ALT + Z", moveKeys: "SUPER + CTRL + ALT", growKeys: "SUPER + CTRL + ALT + SHIFT" })
+] }] }), { presets: [{ label: "", width: 800, height: 600 }, { label: "Big", width: 1920, height: 1080 }], center: false, clamp: false, titlebarClick: false, borderClick: false, swap: false, reflow: true, overflow: "cascade", assist: true, assistCrowded: true, assistMinimized: true, snapBar: true, snapBarHover: false, layouts: read({}).layouts, outerGap: null, innerGap: null, shortcut: "SUPER + ALT + Z", moveKeys: "SUPER + CTRL + ALT", growKeys: "SUPER + CTRL + ALT + SHIFT" })
 assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", presets: [] }] }).presets, [])
 // Overflow is one of three choices; anything else stacks.
 for (const value of ["stack", "cascade", "minimize"]) assert.strictEqual(read({ plugins: [{ id: "omasizer", overflow: value }] }).overflow, value)
@@ -56,6 +56,29 @@ for (const key of ["assist", "assistCrowded", "assistMinimized"]) {
   assert.strictEqual(read({})[key], false, key)
   for (const value of ["true", 1, null, {}]) assert.strictEqual(read({ plugins: [{ id: "omasizer", [key]: value }] })[key], false, key + " " + String(value))
 }
+// The snap bar is on only when saved as true; pointing at the top edge opens it unless saved as false.
+assert.strictEqual(read({}).snapBar, false)
+assert.strictEqual(read({}).snapBarHover, true)
+for (const value of ["true", 1, null, {}]) {
+  assert.strictEqual(read({ plugins: [{ id: "omasizer", snapBar: value }] }).snapBar, false, String(value))
+  assert.strictEqual(read({ plugins: [{ id: "omasizer", snapBarHover: value }] }).snapBarHover, true, String(value))
+}
+// The snap bar outlines a zone where bin/omasizer would put its window.
+assert.deepStrictEqual(plain(ctx.gapSides(5)), [5, 5, 5, 5])
+assert.deepStrictEqual(plain(ctx.gapSides("10 20")), [10, 20, 10, 20])
+assert.deepStrictEqual(plain(ctx.gapSides("1 2 3 4")), [1, 2, 3, 4])
+assert.deepStrictEqual(plain(ctx.gapSides(null)), [0, 0, 0, 0])
+const g95 = { x: 0, y: 0, width: 7680, height: 2160, scale: 1.6, transform: 0, reserved: [0, 24, 0, 0] }
+assert.deepStrictEqual(plain(ctx.monitorArea(g95)), [0, 24, 4800, 1326])
+assert.deepStrictEqual(plain(ctx.monitorArea({ x: 4800, y: 100, width: 1200, height: 1920, scale: 1, transform: 1, reserved: [0, 0, 0, 0] })), [4800, 100, 1920, 1200])
+assert.strictEqual(ctx.monitorArea({ width: 0, height: 0, scale: 1 }), null)
+assert.strictEqual(ctx.monitorArea(null), null)
+const area = [0, 24, 4800, 1326]
+assert.deepStrictEqual(plain(ctx.zoneFrame(area, [0, 0, 0.5, 1], 5, 2.5)), [5, 29, 2393, 1316])
+assert.deepStrictEqual(plain(ctx.zoneFrame(area, [0.5, 0, 0.5, 1], 5, 2.5)), [2403, 29, 2393, 1316])
+assert.deepStrictEqual(plain(ctx.zoneFrame(area, [0, 0, 1, 1], "10 20", 5)), [20, 34, 4760, 1306])
+assert.strictEqual(ctx.zoneFrame(null, [0, 0, 1, 1], 0, 0), null)
+
 // Page Up and Page Down with the move modifiers: free, or held by another bind under either name.
 const page = (key, modmask, description) => ({ key, modmask, description })
 assert.strictEqual(ctx.cycleConflict([page("Prior", 76, "OmaSizer: cycle windows in a zone"), page("Page_Down", 72, "Other mods")], "SUPER + CTRL + ALT"), null)

@@ -245,4 +245,134 @@ release()
 assert(summoned == nil)
 hl = nil
 
+-- Dragging: a floating window that moves along with the pointer is being dragged, until the
+-- pointer moves on and leaves it clearly behind. Near the top of its monitor the pointer is
+-- reported, "away" once it leaves there, and "drop" where the window was let go there.
+local top = { x = 0, y = 0, name = "DP-1" }
+local drag, dragged = {}, window(500, 500, 400, 300)
+local function look(wx, wy, cx, cy, size)
+  dragged.at, dragged.size = { x = wx, y = wy }, size or { x = 400, y = 300 }
+  return M.drag_step(drag, dragged, { x = cx, y = cy }, top)
+end
+assert(look(500, 500, 600, 480) == nil)              -- the first look has nothing to compare
+assert(look(500, 500, 650, 480) == nil and not drag.dragging)  -- the pointer moves alone
+assert(look(550, 400, 700, 380) == "start:0x500,500,500,400,300" and drag.dragging)  -- together, far from the top, from where it was
+local first, second = look(550, 100, 700, 80)
+assert(first == "at:0x500,700,80,DP-1" and second == nil)
+assert(look(550, 100, 700, 80) == nil and drag.dragging)       -- held still: nothing new, still dragging
+assert(look(551, 101, 701.6, 81.2) == "at:0x500,701,81,DP-1")  -- fractions of a pixel are rounded down
+-- Hyprland can leave the window a step behind a pointer that has just stopped: still dragging.
+assert(look(551, 101, 706, 84) == nil and drag.dragging)
+assert(look(551, 101, 706, 84) == nil and drag.dragging)
+assert(look(563, 112, 713, 91) == "at:0x500,713,91,DP-1")     -- and it catches up with the next move
+assert(look(600, 400, 750, 379) == "away:0x500")     -- back down, out of the band
+assert(look(640, 100, 790, 79) == "at:0x500,790,79,DP-1")
+-- Let go: the pointer moves on alone, and once clearly away, the window is dropped where it was held.
+assert(look(640, 100, 800, 90) == nil and drag.dragging)
+assert(look(640, 100, 900, 300) == "drop:0x500,790,79,DP-1" and not drag.dragging)
+assert(look(640, 100, 950, 300) == nil)
+-- Let go, and the pointer moves on a little on two looks in a row while the window stays: dropped
+-- where it was held, long before the pointer is clearly away.
+drag = {}
+look(500, 500, 600, 480)
+assert(look(550, 400, 650, 380) == "start:0x500,500,500,400,300")
+assert(look(640, 100, 740, 80) == "at:0x500,740,80,DP-1")
+assert(look(640, 100, 741, 81) == nil and drag.dragging)       -- a pixel or two: still holding it
+assert(look(640, 100, 743, 82) == nil and drag.dragging)       -- three: once is not enough
+assert(look(640, 100, 743, 82) == nil and drag.dragging)       -- stopped: no news
+assert(look(640, 100, 744, 84) == "drop:0x500,740,80,DP-1" and not drag.dragging)
+-- Let go just after a last step together, and away within one look: dropped where it was held.
+drag = {}
+look(500, 500, 600, 480)
+look(550, 100, 650, 80)
+assert(look(560, 100, 660, 80) == "at:0x500,660,80,DP-1")
+assert(look(563, 102, 760, 300) == "drop:0x500,660,80,DP-1" and not drag.dragging)
+dragged = window(500, 500, 400, 300)
+drag = {}
+look(500, 500, 600, 480)
+look(550, 400, 700, 380)
+look(640, 100, 790, 79)
+look(640, 100, 800, 90)
+assert(look(640, 100, 900, 300) == "drop:0x500,790,79,DP-1")
+assert(look(640, 100, 950, 300) == nil)
+-- Let go out of the band: the drag just ends.
+assert(look(690, 400, 1000, 600) == "start:0x500,640,100,400,300")
+assert(look(690, 400, 1100, 700) == "end:0x500" and not drag.dragging)
+-- A drag that starts in the band says so first, then where it is.
+assert(look(740, 400, 1150, 380) == nil and not drag.dragging)
+first, second = look(790, 50, 1200, 30)
+assert(first == "start:0x500,740,400,400,300" and second == "at:0x500,1200,30,DP-1")
+-- After a drop OmaSizer moves the window, the pointer staying put: that ends a drag too.
+assert(look(12, 68, 1200, 30) == "end:0x500" and not drag.dragging)
+-- A resize moving the window's corner with the pointer is no drag, and resizing ends one.
+drag = {}
+look(500, 500, 500, 500)
+assert(look(450, 450, 450, 450, { x = 450, y = 350 }) == nil and not drag.dragging)
+drag = {}
+look(500, 500, 600, 480)
+look(550, 100, 650, 80)
+assert(look(560, 100, 660, 80, { x = 390, y = 300 }) == "end:0x500" and not drag.dragging)
+-- Nor is a tiled window, one on a special workspace, or a pinned or fullscreen one.
+for _, extra in ipairs({ { floating = false }, { workspace = { id = -98, special = true, visible = true } }, { pinned = true }, { fullscreen = 1 } }) do
+  drag = {}
+  dragged = window(500, 500, 400, 300, extra)
+  look(500, 500, 600, 480)
+  assert(look(550, 100, 650, 80) == nil and not drag.dragging)
+end
+-- Another window taking focus mid-drag ends it.
+drag = {}
+dragged = window(500, 500, 400, 300)
+look(500, 500, 600, 480)
+look(550, 100, 650, 80)
+assert(drag.dragging)
+assert(M.drag_step(drag, window(10, 10, 100, 100), { x = 650, y = 80 }, top) == "end:0x500")
+assert(M.drag_step(drag, nil, nil, nil) == nil)
+-- The pointer's monitor goes with it; the band is measured from that monitor's top.
+drag = {}
+dragged = window(5000, 500, 400, 300)
+local right = { x = 4800, y = 300, name = "eDP-1" }
+M.drag_step(drag, dragged, { x = 5100, y = 480 }, right)
+dragged.at = { x = 5050, y = 340 }
+first, second = M.drag_step(drag, dragged, { x = 5150, y = 320 }, right)
+assert(first == "start:0x5000,5000,500,400,300" and second == "at:0x5000,5150,320,eDP-1")
+
+-- The watch starts with the snap bar, stops without it, and is never started twice.
+local timers = {}
+hl = {
+  bind = function() end,
+  unbind = function() end,
+  dsp = { exec_cmd = function(command) return command end },
+  timer = function(fn, opts)
+    local t = { fn = fn, timeout = opts.timeout, enabled = true }
+    function t:set_enabled(on) self.enabled = on end
+    timers[#timers + 1] = t
+    return t
+  end,
+}
+_G.omasizer_state, _G.omasizer_mouse, _G.omasizer_drag = nil, nil, nil
+M.register("", nil, "", "snap", "", "")
+assert(#timers == 0 and _G.omasizer_drag == nil)    -- off: nothing runs
+M.register("", nil, "", "snap", "", "", true)
+assert(#timers == 2 and timers[1].enabled and not timers[2].enabled)
+M.register("", nil, "", "snap", "", "", true)
+assert(#timers == 2)
+-- The timers call whichever look the latest load left, and it looks only with the snap bar on.
+assert(type(_G.omasizer_drag_look) == "function")
+local events = {}
+hl.get_cursor_pos = function() return { x = 10, y = 10 } end
+hl.get_monitor_at = function() return top end
+hl.get_active_window = function() return nil end
+hl.dispatch = function(event) events[#events + 1] = event end
+hl.dsp.event = function(text) return text end
+timers[1].fn()
+assert(#events == 0 and not timers[2].enabled)
+M.register("", nil, "", "snap", "", "", false)
+assert(not timers[1].enabled and not timers[2].enabled)
+M.register("", nil, "", "snap", "", "", true)
+assert(#timers == 2 and timers[1].enabled)
+M.unregister("snap")
+assert(not timers[1].enabled)
+_G.omasizer_drag, _G.omasizer_drag_look = nil, nil
+hl = nil
+
 print("ok")

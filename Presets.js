@@ -1,7 +1,7 @@
 // OmaSizer's settings live in its entry in ~/.config/omarchy/shell.json:
 // { "id": "omasizer", "presets": [{ label, width, height }], "center": true, "clamp": true,
 //   "titlebarClick": true, "borderClick": true, "swap": true, "reflow": false, "overflow": "stack",
-//   "assist": false, "assistCrowded": false, "assistMinimized": false,
+//   "assist": false, "assistCrowded": false, "assistMinimized": false, "snapBar": false, "snapBarHover": true,
 //   "layouts": [{ name, zones: [[x, y, width, height], ...], starred }],
 //   "outerGap": 10, "innerGap": 10, "shortcut": "SUPER + ALT + Z", "moveKeys": "SUPER + CTRL + ALT",
 //   "growKeys": "SUPER + CTRL + ALT + SHIFT" }
@@ -225,6 +225,41 @@ function spanZone(zones, first, last) {
   return [x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y]
 }
 
+// A gap's four sides, top, right, bottom and left, from one number or Hyprland's css form
+// ("5", "5 10" or "5 10 5 10"), as bin/omasizer reads them.
+function gapSides(value) {
+  var n = String(value === undefined || value === null ? "" : value).trim().split(/\s+/)
+    .map(Number).filter(function(v) { return isFinite(v) })
+  if (!n.length) return [0, 0, 0, 0]
+  if (n.length === 1) return [n[0], n[0], n[0], n[0]]
+  if (n.length === 2) return [n[0], n[1], n[0], n[1]]
+  if (n.length === 3) return [n[0], n[1], n[2], n[1]]
+  return n.slice(0, 4)
+}
+
+// A monitor's usable logical area [x, y, width, height] from Hyprland's monitor JSON, as
+// bin/omasizer works it out: a rotated monitor swaps axes, the bar's reserved space is left out.
+function monitorArea(monitor) {
+  if (!monitor || !(monitor.scale > 0) || !(monitor.width > 0) || !(monitor.height > 0)) return null
+  var px = Number(monitor.transform) % 2 === 1 ? [monitor.height, monitor.width] : [monitor.width, monitor.height]
+  var r = Array.isArray(monitor.reserved) && monitor.reserved.length === 4 ? monitor.reserved.map(Number) : [0, 0, 0, 0]
+  return [(Number(monitor.x) || 0) + r[0], (Number(monitor.y) || 0) + r[1],
+    Math.floor(px[0] / monitor.scale) - r[0] - r[2], Math.floor(px[1] / monitor.scale) - r[1] - r[3]]
+}
+
+// Where a zone's window goes in an area, border and titlebar included: the outer gap from the
+// area's edges, and half the inner gap on each side facing another zone, as bin/omasizer lays it out.
+function zoneFrame(area, zone, outer, innerHalf) {
+  if (!area || !zone) return null
+  var o = gapSides(outer), i = gapSides(innerHalf)
+  var w = area[2] - o[3] - o[1], h = area[3] - o[0] - o[2]
+  var left = area[0] + o[3] + zone[0] * w + (zone[0] > 0 ? i[3] : 0)
+  var right = area[0] + o[3] + (zone[0] + zone[2]) * w - (zone[0] + zone[2] < 0.999 ? i[1] : 0)
+  var top = area[1] + o[0] + zone[1] * h + (zone[1] > 0 ? i[0] : 0)
+  var bottom = area[1] + o[0] + (zone[1] + zone[3]) * h - (zone[1] + zone[3] < 0.999 ? i[2] : 0)
+  return [Math.round(left), Math.round(top), Math.max(1, Math.round(right - left)), Math.max(1, Math.round(bottom - top))]
+}
+
 // Whether `zone` lies inside `outer`, give or take rounding.
 function zoneInside(zone, outer) {
   var e = 1e-6
@@ -313,6 +348,10 @@ function fromShellConfig(text) {
     assistCrowded: entry.assistCrowded === true,
     // And whether the windows minimized from the workspace are among those to choose from.
     assistMinimized: entry.assistMinimized === true,
+    // The snap bar at the top of the screen: off unless turned on. Dragging a window to the top
+    // edge drops it down; pointing at the top edge opens it too, unless that is turned off.
+    snapBar: entry.snapBar === true,
+    snapBarHover: entry.snapBarHover !== false,
     layouts: Array.isArray(entry.layouts) ? sanitizeLayouts(entry.layouts) : defaultLayouts(),
     shortcut: entry.shortcut === "" ? "" : normalizeShortcut(entry.shortcut) || DEFAULT_SHORTCUT,
     moveKeys: entry.moveKeys === "" ? "" : normalizeModifiers(entry.moveKeys) || DEFAULT_MOVE_KEYS,

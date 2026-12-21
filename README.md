@@ -18,6 +18,7 @@ Omarchy 4.5's floating workspaces give every window a titlebar and the freedom t
 - **Span several zones.** Drag across zones in the menu, or grow the window with <kbd>Super</kbd> + <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + an arrow, and it covers them all, so a 25:50:25 layout also gives you 75:25 and 25:75.
 - **Switch layouts together.** Turn on reflow and the other windows follow a window into a new layout: go from 50:50 to 33:33:33 with one window and the rest fit into the free thirds.
 - **Choose which windows go where.** Turn it on and picking a layout asks, one zone at a time, which window goes there, showing live previews of the windows on the workspace (and, if you like, the ones you minimized from it). Always, or only when there are more windows than zones.
+- **Snap bar.** Drag a floating window to the top edge of the screen and your layouts drop down, like Windows' snap layouts: let go over a zone and the window goes there, with the zone outlined on the screen while you aim. Pointing at the top edge opens it too, and a click on a zone puts the focused window there.
 - **When zones run out.** A window left without a zone stacks in the nearest one, cascades down it with every titlebar showing, or goes to the dock. <kbd>Super</kbd> + <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Page Up</kbd>/<kbd>Page Down</kbd> cycles through the windows sharing a zone.
 - **Restore.** Put a window back where it was before OmaSizer moved it, tiled or maximized again if it was.
 - **Visual zone editor.** Drag zones, resize them by their edges, split and name them. Everything snaps to a grid, so halves, thirds and quarters line up exactly.
@@ -99,6 +100,7 @@ Choose **Settings** at the bottom of the menu, or press <kbd>S</kbd>.
 - **Size presets:** add, edit, reorder and remove sizes. A new preset starts at the size of the window you right-clicked. This section also has the switches for centering the window after resizing and shrinking presets that don't fit the screen.
 - **Zone layouts:** click a layout to edit it, or use **New layout**. To reorder, drag one layout onto another or press <kbd>Alt</kbd> + <kbd>←</kbd>/<kbd>→</kbd>. Click a layout's star, or press <kbd>S</kbd> on it, to star it for the arrow keys. **Restore defaults** brings back the built-in layouts. **Swap with a window already in the zone** turns zone swapping on or off for the menu and the arrow keys. **Fit other windows into the new layout** (off by default) makes the other windows on the workspace follow a window you place from the menu, or move with the arrow keys into a layout it wasn't on: every window in a zone of another layout, and every window the floating layout manages, takes the free zone nearest it, and when there are more of them than free zones, the rest share the nearest zone. Windows already in a zone of that layout keep it; dialogs and apps that float on their own stay put, and so does everything when the placed window covers the whole layout. Picking a layout from the menu always re-applies it, so a window you dragged out of its zone comes back; the arrow keys, moving a window within the layout it is on, reflow nothing. With the switch on, a window you bring back from the dock after minimizing it also drops into the free zone nearest where it reappears, in the layout most windows on that workspace are in (or, with none free, shares the nearest zone). A window that opens on such a workspace fills the free zone nearest it too; with none free, it stays where it opens. **When zones run out** decides what happens to a window that a layout switch or the dock leaves without a free zone: **Stack** puts it in the nearest zone over the window there; **Cascade** puts it there one titlebar (and its borders) lower with the same bottom edge, so the title of every window in the zone shows; **Minimize** sends it to the dock, or, for a window coming back from the dock, sends the window in its zone there instead.
 - **Choose which windows go where** (off by default): picking a layout from the menu puts the window in its zone, then shows each of the layout's other zones in turn, outlined where it is on the screen, with live previews of the other windows on the workspace that could go there, most recently used first, whether they are in a zone already or not. The window already in the zone comes selected, so <kbd>Enter</kbd> keeps it there. Click one, or pick it with the arrows (or <kbd>Tab</kbd>) and <kbd>Enter</kbd>, or press its number. <kbd>Esc</kbd> stops and leaves the rest where they are. Once every zone has a window, the windows left over, including any that were in a zone and weren't chosen, do what **When zones run out** says, whether or not **Fit other windows into the new layout** is on. With **Only when there are more windows than zones**, it asks only when they wouldn't all fit; otherwise the menu does what it always does. **Include minimized windows from this workspace** offers the windows you minimized from it too, after the others, and counts them; one you choose comes back from the dock into its zone, and those left over stay in the dock. It asks only on the screen showing the menu, and not for a layout with a single zone.
+- **Snap bar at the top of the screen** (off by default): drag a floating window by its titlebar to the top edge of the screen and a strip of every layout, in menu order, drops down below the bar. Moving over a zone of one outlines that zone on the screen; let go there and the window goes in it, swapping with a window already there when **Swap with a window already in the zone** is on, and the other windows follow as **Fit other windows into the new layout** says. With **Choose which windows go where** on, you then choose the windows for the layout's other zones, as from the menu. Drag back down, or let go anywhere else, and nothing happens. **Also open it by pointing at the top edge** (on by default) shows a thin line at the top of the screen: point at it and the strip opens, and a click on a zone puts the focused window there.
 - **Zone gaps:** set the space at the screen edges and between windows. These start from Omarchy's own spacing; once you save, OmaSizer keeps your values.
 - **Open the menu:** record a different keyboard shortcut (click the field and press the keys; <kbd>Backspace</kbd> turns it off), and turn the titlebar and resize-border right-click on or off. If the shortcut you pick is already in use, settings say by what, and OmaSizer won't take it over.
 - **Move between zones:** record different modifiers for the arrow keys (click the field, hold the modifiers together and let go; <kbd>Backspace</kbd> turns them off). They're checked against your other bindings the same way.
@@ -140,10 +142,10 @@ omasizer --restore [window-address]
 omasizer --settle <window-address>
 omasizer --fill <window-address>
 omasizer --cycle <next|prev> [window-address]
-omasizer [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json>]] --layout <zones-json> --span <first> <last> [window-address]
+omasizer [--from <x,y,width,height>] [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json>]] --layout <zones-json> --span <first> <last> [window-address]
 ```
 
-Sizes are in logical pixels. A zone is given as fractions (0 to 1) of the monitor's usable area. Each acts on the focused window unless a Hyprland window address is given. `--settle` drops a window into the free zone of its workspace's layout nearest it, as when it comes back from the dock; `--fill` does the same for a window that has just opened, but only into a free zone. Both do nothing while reflow is off. The menu uses `--assist` to choose which windows go where: it places the window alone and prints the choice as one line of JSON (the screen, the zones, the free ones in order and the windows to choose from), or, with nothing to choose, does what it would without it. `--alone` then places each chosen window without moving any other, and `--reflow --chosen '<addresses>'` sends every window that wasn't chosen where `overflow` says, even with reflow off.
+Sizes are in logical pixels. A zone is given as fractions (0 to 1) of the monitor's usable area. Each acts on the focused window unless a Hyprland window address is given. `--settle` drops a window into the free zone of its workspace's layout nearest it, as when it comes back from the dock; `--fill` does the same for a window that has just opened, but only into a free zone. Both do nothing while reflow is off. The menu uses `--assist` to choose which windows go where: it places the window alone and prints the choice as one line of JSON (the screen, the zones, the free ones in order and the windows to choose from), or, with nothing to choose, does what it would without it. `--alone` then places each chosen window without moving any other, and `--reflow --chosen '<addresses>'` sends every window that wasn't chosen where `overflow` says, even with reflow off. The snap bar passes `--from` with the place a window was dragged from, in logical pixels, so the window swaps with the one in its new zone, and restores to that place, rather than to where it was let go.
 
 ## Configuration
 
@@ -166,6 +168,8 @@ Settings are stored in OmaSizer's entry in `~/.config/omarchy/shell.json`. Anyth
   "assist": false,
   "assistCrowded": false,
   "assistMinimized": false,
+  "snapBar": false,
+  "snapBarHover": true,
   "shortcut": "SUPER + ALT + Z",
   "moveKeys": "SUPER + CTRL + ALT",
   "growKeys": "SUPER + CTRL + ALT + SHIFT"
@@ -185,13 +189,15 @@ Settings are stored in OmaSizer's entry in `~/.config/omarchy/shell.json`. Anyth
 | `assist` | Whether picking a layout from the menu asks which window goes in each free zone. Off unless `true`. |
 | `assistCrowded` | Ask only when there are more windows than zones to fill. Off unless `true`. |
 | `assistMinimized` | Offer the windows minimized from the workspace too. Off unless `true`. |
+| `snapBar` | Whether dragging a floating window to the top edge of the screen opens the snap bar. Off unless `true`. |
+| `snapBarHover` | Whether pointing at the top edge opens the snap bar too. On unless `false`; only with `snapBar`. |
 | `shortcut` | The keyboard shortcut, as modifiers and one key (`"SUPER + ALT + Z"`), or `""` for none. |
 | `moveKeys` | The modifiers that move a window between zones with the arrow keys (`"SUPER + CTRL + ALT"`), or `""` for none. |
 | `growKeys` | The modifiers that grow a window across zones with the arrow keys (`"SUPER + CTRL + ALT + SHIFT"`), or `""` for none. |
 
 ## Known limitations
 
-- **No Shift + drag snapping.** FancyZones-style snapping while you drag a window isn't possible yet: Omarchy's titlebars handle the drag themselves, and Hyprland doesn't report when a drag starts or ends. Use the right-click menu or a keyboard shortcut instead.
+- **Drag snapping only at the top edge.** Hyprland doesn't report when a drag starts or ends, and Omarchy's titlebars handle the drag themselves, so with the snap bar on OmaSizer watches the focused window instead: a few times a second, and every frame or two while it is dragged. A drag counts when a floating window moves along with the pointer, and ends when Hyprland focuses the window again as it lets go of it. There is no FancyZones-style Shift + drag over zones anywhere on the screen, and no snapping at the side edges or corners.
 - **Notifications over a titlebar.** A right-click on a notification that happens to sit over a floating window's titlebar opens OmaSizer instead. Notifications share one screen-tall surface that doesn't take the keyboard, so Hyprland can't say where they take clicks. Bar panels, launchers, menus and other overlays that take the keyboard are recognized and keep their right-clicks.
 - **Multiple monitors are untested.** Zones and sizes use the monitor the window is on, but this hasn't been tested on a multi-monitor setup.
 
@@ -209,7 +215,7 @@ If you installed OmaSizer 1.0 and added its `dofile(...)` line to `~/.config/hyp
 
 ```bash
 node test/presets.test.js      # settings, layouts and zone editing
-lua test/hypr.test.lua         # right-click hit-testing and key registration
+lua test/hypr.test.lua         # right-click hit-testing, key registration and drag watching
 bash test/omasizer.test.sh     # resize and move command, against a stubbed hyprctl
 omarchy plugin validate .
 ```
@@ -223,7 +229,9 @@ After editing the QML files, run `omarchy restart shell`: the running shell does
 | `Presets.js` | Settings parsing, defaults, validation and zone math |
 | `bin/omasizer` | Resizes, places and moves windows through `hyprctl` |
 | `Service.qml` | Registers the shortcuts and right-click hook with Hyprland, and checks for conflicts |
-| `hypr/omasizer.lua` | The keybindings and the right-click hook, as loaded into Hyprland |
+| `hypr/omasizer.lua` | The keybindings, the right-click hook and the drag watch for the snap bar, as loaded into Hyprland |
+| `SnapBar.qml` | The snap bar on each screen: opening it, aiming and dropping |
+| `SnapStrip.qml`, `SnapTab.qml`, `SnapZones.qml` | The strip of layouts, the line at the top edge, and the zones outlined on the screen |
 
 ## Credits
 

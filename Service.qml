@@ -8,6 +8,7 @@ import "Presets.js" as Presets
 // runtime, so nobody edits their config: when the shell starts, after every
 // Hyprland config reload (which drops runtime binds), and when those settings
 // change. Keys that something else already uses are left to it, and the user is told once.
+// With the snap bar on, it also hears from the hook where a dragged window is, and shows the bar.
 Item {
   id: root
 
@@ -38,6 +39,20 @@ Item {
   property var minimized: ({})
   // Marks the binds this instance makes, so its teardown never removes a newer instance's.
   readonly property string owner: String(Date.now()) + String(Math.floor(Math.random() * 1e6))
+
+  // The snap bar: the address of a window being dragged, as hypr/omasizer.lua tells, or "". Near
+  // the top of a screen, where the pointer holds it, in global layout coordinates, the monitor
+  // under it, and when it was told; or null. A window let go near the top of a screen goes to
+  // that screen's bar, to put in a zone.
+  property string dragging: ""
+  property var drag: null
+  signal dropped(string address, real x, real y, string monitor)
+  // The gaps a zone's window keeps, for the bar's outline: the saved ones, or Hyprland's
+  // gaps_out and gaps_in, as bin/omasizer uses them.
+  property string hyprOuterGap: "0"
+  property string hyprInnerGap: "0"
+  readonly property string outerGap: root.settings.outerGap !== null ? String(root.settings.outerGap) : root.hyprOuterGap
+  readonly property string innerHalfGap: root.settings.innerGap !== null ? String(root.settings.innerGap / 2) : root.hyprInnerGap
   readonly property string hookPath: root.pluginDir + "hypr/omasizer.lua"
 
   readonly property string pluginDir: Qt.resolvedUrl(".").toString().replace(/^file:\/\//, "")
@@ -56,6 +71,58 @@ Item {
   function growConflictFor(growKeys, moveKeys) {
     if (growKeys && growKeys === moveKeys) return Presets.MOVE_DESCRIPTION
     return Presets.moveConflict(root.binds, growKeys)
+  }
+
+  // A bar saw the pointer come back while a window was dragged over it: the window was let go.
+  // Where the window being dragged was before: { address, box: [x, y, width, height] }.
+  property var dragFrom: null
+
+  function letGo(address) {
+    var drag = root.drag
+    if (!drag || drag.address !== address) return
+    root.dropped(drag.address, drag.x, drag.y, drag.monitor)
+    root.drag = null
+    root.dragFrom = null
+    root.dragging = ""
+  }
+
+  // Puts a window in a zone of the layout at `layoutIndex`; without an address, the focused one.
+  // With "Choose which windows go where" on, bin/omasizer may offer to choose which windows go in
+  // the layout's other zones: then the menu opens to ask, the window already in its zone.
+  property var asking: null
+
+  function place(layoutIndex, zone, address) {
+    var layout = root.settings.layouts[layoutIndex]
+    if (!layout || !(zone >= 0 && zone < layout.zones.length) || (address && !/^0x[0-9a-f]+$/.test(address))) return
+    var ask = root.settings.assist && layout.zones.length > 1
+    var command = [root.pluginDir + "bin/omasizer"]
+    if (ask) {
+      command.push("--assist", root.settings.assistCrowded ? "crowded" : "always")
+      if (root.settings.assistMinimized) command.push("--minimized")
+    }
+    // A window dropped from the bar leaves the place it was dragged from, not the one it was let go at.
+    var from = address && root.dragFrom && root.dragFrom.address === address ? root.dragFrom.box : null
+    if (from) command.splice(1, 0, "--from", from.join(","))
+    command = command.concat(["--layout", JSON.stringify(layout.zones), "--span", String(zone), String(zone)])
+    if (address) command.push(address)
+    if (!ask) {
+      Quickshell.execDetached(command)
+      return
+    }
+    var tag = "snap-" + Date.now() + "-" + Math.floor(Math.random() * 1e6)
+    root.asking = { tag: tag, zones: layout.zones, first: zone, last: zone }
+    root.run(command, tag)
+  }
+
+  onAnswered: function(tag, output) {
+    var asking = root.asking
+    if (!asking || tag !== asking.tag) return
+    root.asking = null
+    var plan = null
+    try { plan = JSON.parse(String(output || "").trim() || "null") } catch (e) { plan = null }
+    if (!plan || typeof plan !== "object" || !root.shell || typeof root.shell.summon !== "function") return
+    root.shell.summon((root.manifest && root.manifest.id) || "omasizer", JSON.stringify({ choose: {
+      plan: plan, zones: asking.zones, first: asking.first, last: asking.last } }))
   }
 
   function refreshBinds() {
@@ -128,11 +195,13 @@ Item {
       return
     }
     var clicks = "{ titlebar = " + (root.settings.titlebarClick !== false) + ", border = " + (root.settings.borderClick !== false) + " }"
-    var reset = root.reloaded ? "omasizer_state = nil omasizer_mouse = nil " : ""
+    var reset = root.reloaded ? "omasizer_state = nil omasizer_mouse = nil if omasizer_drag then "
+      + "pcall(function() omasizer_drag.idle:set_enabled(false) end) pcall(function() omasizer_drag.fast:set_enabled(false) end) end "
+      + "omasizer_drag = nil " : ""
     root.reloaded = false
     hookLoader.command = ["timeout", "-k", "1", "2", "hyprctl", "eval", reset + "omasizer_unload = nil omasizer_owner = \"" + root.owner + "\" omasizer_shortcut = \"" + shortcut
       + "\" omasizer_clicks = " + clicks + " omasizer_move = \"" + move + "\" omasizer_grow = \"" + grow
-      + "\" omasizer_cycle = \"" + cycle + "\" dofile(\"" + hook + "\")"]
+      + "\" omasizer_cycle = \"" + cycle + "\" omasizer_snap = " + (root.settings.snapBar === true) + " dofile(\"" + hook + "\")"]
     hookLoader.running = true
   }
 
@@ -145,9 +214,14 @@ Item {
       var changed = !root.settingsLoaded || next.shortcut !== root.settings.shortcut || next.moveKeys !== root.settings.moveKeys
         || next.growKeys !== root.settings.growKeys
         || next.titlebarClick !== root.settings.titlebarClick || next.borderClick !== root.settings.borderClick
+        || next.snapBar !== root.settings.snapBar
       root.settings = next
       root.settingsLoaded = true
       if (changed) root.register()
+      if (!next.snapBar) {
+        root.drag = null
+        root.dragging = ""
+      }
     }
     onLoadFailed: {
       root.settingsLoaded = true
@@ -176,6 +250,23 @@ Item {
       }
       // A register that arrived meanwhile runs now, unless a hook load just started; its exit runs it.
       if (root.registerAgain && !hookLoader.running) root.register()
+    }
+  }
+
+  Process {
+    id: gapsReader
+    running: true
+    command: ["sh", "-c", "for gap in gaps_out gaps_in; do timeout -k 1 2 hyprctl -j getoption general:$gap; done"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var found = String(text).match(/"(?:css|int)"\s*:\s*("[^"]*"|-?[0-9.]+)/g) || []
+        var values = found.map(function(pair) { return pair.replace(/^"(?:css|int)"\s*:\s*"?|"$/g, "") })
+        if (values.length === 2) {
+          root.hyprOuterGap = values[0]
+          root.hyprInnerGap = values[1]
+        }
+      }
     }
   }
 
@@ -256,12 +347,21 @@ Item {
     }
   }
 
-  // Turning OmaSizer off, or the shell going away, takes its keys and right-click hook
-  // with it; Hyprland would otherwise keep them until its config reloads.
+  // Turning OmaSizer off, or the shell going away, takes its keys, right-click hook and drag
+  // watch with it; Hyprland would otherwise keep them until its config reloads.
   // It calls the hook already loaded, so it works even when the plugin's files are already gone.
   Component.onDestruction: {
     Quickshell.execDetached(["timeout", "-k", "1", "2", "hyprctl", "eval",
       "if omasizer_unregister then omasizer_unregister(\"" + root.owner + "\") end"])
+  }
+
+  // A snap bar on every screen, while the setting is on.
+  Variants {
+    model: root.settings.snapBar ? Quickshell.screens : []
+
+    SnapBar {
+      service: root
+    }
   }
 
   Connections {
@@ -270,6 +370,46 @@ Item {
       if (event && String(event.name) === "configreloaded") {
         root.reloaded = true
         root.register()
+        if (!gapsReader.running) gapsReader.running = true
+      }
+      // The hook's word on a dragged window: "omasizer_drag:away|end:<address>",
+      // "omasizer_drag:at|drop:<address>,<x>,<y>,<monitor>", or, with the place the window
+      // leaves, "omasizer_drag:start:<address>,<x>,<y>,<width>,<height>".
+      if (event && String(event.name) === "custom") {
+        var began = /^omasizer_drag:start:(0x[0-9a-f]+),(-?[0-9]+),(-?[0-9]+),([0-9]+),([0-9]+)$/.exec(String(event.data || ""))
+        if (began && root.settings.snapBar) {
+          root.dragFrom = { address: began[1], box: [Number(began[2]), Number(began[3]), Number(began[4]), Number(began[5])] }
+          root.dragging = began[1]
+        }
+        var said = /^omasizer_drag:(at|away|drop|end):(0x[0-9a-f]+)(?:,(-?[0-9]+),(-?[0-9]+),([^,]*))?$/.exec(String(event.data || ""))
+        var placed = said && (said[1] === "at" || said[1] === "drop")
+        if (said && root.settings.snapBar && placed === (said[3] !== undefined)) {
+          var told = placed ? { address: said[2], x: Number(said[3]), y: Number(said[4]), monitor: said[5], time: Date.now() } : null
+          if (said[1] === "at") {
+            root.dragging = said[2]
+            root.drag = told
+          } else if (said[1] === "away") {
+            if (root.drag && root.drag.address === said[2]) root.drag = null
+          } else {
+            if (said[1] === "drop") root.dropped(told.address, told.x, told.y, told.monitor)
+            root.drag = null
+            root.dragFrom = null
+            if (root.dragging === said[2]) root.dragging = ""
+          }
+        }
+      }
+      // Hyprland focuses the window it lets go of at the end of a drag, focused or not, and nothing
+      // else focuses a window while it is dragged: the dragged window was let go just now.
+      if (event && String(event.name) === "activewindowv2" && root.dragging) {
+        var focused = "0x" + String(event.data || "").replace(/^0x/, "")
+        if (focused === root.dragging) {
+          if (root.drag && root.drag.address === focused) {
+            root.letGo(focused)
+          } else {
+            root.dragging = ""
+            root.dragFrom = null
+          }
+        }
       }
       // A closed window's address can come back on a new window, so what OmaSizer
       // noted for it goes now. The event gives the address in hex, without its 0x.

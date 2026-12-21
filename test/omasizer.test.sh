@@ -110,6 +110,14 @@ rm "$tmp/omarchy/shell.json"
 # Not when this window isn't in a zone of that layout, or picks the zone it is already in.
 AT=100,100 SIZE=500,300 expect "${quarter}967, y = 68 })" --layout "$quads" --zone 0.5 0 0.5 0.5
 AT=967,68 SIZE=941,538 expect "${quarter}967, y = 68 })" --layout "$quads" --zone 0.5 0 0.5 0.5
+# Dragged to the snap bar and let go at the top of the screen: --from names the place it left, so it still swaps.
+run --layout "$quads" --zone 0.5 0 0.5 0.5 0xdef >/dev/null
+AT=1000,20 SIZE=941,538 expect "${quarter}12, y = 68 })"$'\n'"${quarter}967, y = 68 })" --from 12,68,941,538 --assist crowded --layout "$quads" --span 1 1
+run --layout "$quads" --zone 0.5 0 0.5 0.5 0xdef >/dev/null
+AT=1000,20 SIZE=941,538 expect "${quarter}967, y = 68 })" --from 100,100,500,300 --layout "$quads" --span 1 1
+# --from takes a box, and only before a layout.
+"$root/bin/omasizer" --from 12,68,941 --layout "$quads" --span 1 1 >/dev/null 2>&1 && { echo "a short --from box was taken" >&2; exit 1; }
+"$root/bin/omasizer" --from 12,68,941,538 800 600 >/dev/null 2>&1 && { echo "--from was taken without a layout" >&2; exit 1; }
 # Both windows in their zones, as on a real desktop: the other window's move must not swap back.
 export CLIENTS='[{"address":"0xabc","stableId":"18000012","floating":true,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":[12,68],"size":[941,538],"tags":["omarchy-floating-workspace"]},{"address":"0xdef","stableId":"18000020","floating":true,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":[967,68],"size":[941,538],"tags":["omarchy-floating-workspace"]}]'
 run --layout "$quads" --zone 0.5 0 0.5 0.5 0xdef >/dev/null
