@@ -36,10 +36,16 @@ local full = window(0, 0, 1920, 1200, { fullscreen = 2 })
 assert(M.target({ a, full }, 200, 85, 30, 10) == nil)
 assert(M.target({ full, a }, 200, 85, 30, 10) == nil)  -- a fullscreen window is above floating ones, whatever the order
 
--- Floating windows off the floating workspace have a border band but no titlebar.
+-- Floating windows without Omarchy's titlebar tag have a border band but no titlebar.
 local plain = window(100, 100, 400, 300, { tags = {} })
 assert(M.target({ plain }, 200, 85, 30, 10) == nil)
 assert(M.target({ plain }, 200, 95, 30, 10) == plain)
+
+-- Omarchy 4.6 gives a floating window on a tiled workspace a titlebar too, by the omarchy-titlebar tag.
+local floated = window(100, 100, 400, 300, { tags = { "omarchy-titlebar*" } })
+assert(select(2, M.target({ floated }, 200, 85, 30, 10)) == "titlebar")
+-- Tiled, the same window has none.
+assert(M.target({ window(100, 100, 400, 300, { floating = false, tags = { "omarchy-titlebar*" } }) }, 200, 85, 30, 10) == nil)
 
 -- Windows on a workspace that isn't shown are skipped, though they report themselves visible.
 local away = window(100, 100, 400, 300, { workspace = { id = 2, visible = false, special = false } })

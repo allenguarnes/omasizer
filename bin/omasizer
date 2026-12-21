@@ -112,7 +112,7 @@ geometry='
   def sides: [splits(" +") | select(. != "") | tonumber] | if length == 1 then [.[0], .[0], .[0], .[0]] elif length == 2 then [.[0], .[1], .[0], .[1]] else . end;
   # The frame keeps the outer gap from the screen edges and half the inner gap on
   # each side facing another zone, as tiled windows do with gaps_out and gaps_in.
-  # The border and, on floating workspaces, the titlebar are drawn outside the
+  # The border and the titlebar, if the window has one, are drawn outside the
   # window geometry, so both come out of it.
   def frame($zone; $bar):
     ($outer | sides) as [$gt, $gr, $gb, $gl]
@@ -125,6 +125,10 @@ geometry='
     | [$left + $border, $top + $border + $bar, $right - $left - 2 * $border, $bottom - $top - 2 * $border - $bar]
     | map(round) | [.[0], .[1], ([.[2], 1] | max), ([.[3], 1] | max)];
   def frame($zone): frame($zone; $bar);
+  # Whether a window has an Omarchy titlebar once it floats. Omarchy 4.6 gives every
+  # floating window one, on any workspace, through the omarchy-titlebar tag; before
+  # that only windows on a floating workspace had one.
+  def titled: any(.tags[]?; IN("omarchy-titlebar", "omarchy-titlebar*", "omarchy-floating-workspace", "omarchy-floating-workspace*"));
   # The smallest zone holding all of $zones, and the zones from index $a to $b span.
   def bbox($zones): ($zones | map(.[0]) | min) as $x | ($zones | map(.[1]) | min) as $y
     | [$x, $y, ($zones | map(.[0] + .[2]) | max) - $x, ($zones | map(.[1] + .[3]) | max) - $y];
@@ -305,7 +309,7 @@ read -r center clamp outer_gap inner_gap swap_zones reflow_windows overflow < <(
 [[ $mode != settle || $reflow_windows == true ]] || exit 0
 
 read -r address floating fullscreen monitor x y titlebar < <(jq -r '
-  "\(.address) \(.floating) \(.fullscreen) \(.monitor) \(.at[0]) \(.at[1]) \(any(.tags[]?; . == "omarchy-floating-workspace" or . == "omarchy-floating-workspace*"))"' <<<"$client")
+  "\(.address) \(.floating) \(.fullscreen) \(.monitor) \(.at[0]) \(.at[1]) \(any(.tags[]?; IN("omarchy-titlebar", "omarchy-titlebar*", "omarchy-floating-workspace", "omarchy-floating-workspace*")))"' <<<"$client")
 [[ $address =~ ^0x[0-9a-f]+$ ]] || { echo "omasizer: unexpected window address" >&2; exit 1; }
 window="address:$address"
 # Tells this window from a later one Hyprland gives the same address.
@@ -381,7 +385,7 @@ if [[ $mode == settle ]]; then
         | select($memo != null and ($memo.zones | valid_layout) and ($memo.span | type) == "array" and ($memo.span | length) == 2
             and all($memo.span[]; type == "number" and . == floor and . >= 0 and . < ($memo.zones | length)))
         | span_zone($memo.zones; $memo.span) as $rect
-        | select(sits(frame($rect; if $w | tagged("omarchy-floating-workspace") then $bar_height else 0 end); $w | box))
+        | select(sits(frame($rect; if $w | titled then $bar_height else 0 end); $w | box))
         | { address, zones: $memo.zones, rect: $rect, focus: (.focusHistoryID // 1e9) }] as $zoned
     | select(($zoned | length) > 0)
     | ($zoned | group_by(.zones) | map({ zones: .[0].zones, count: length, focus: (map(.focus) | min) })
@@ -431,7 +435,7 @@ if [[ $mode == cycle ]]; then
     | select($mine != null)
     | span_zone($mine.zones; $mine.span) as $rect
     | [$clients[] | select(.workspace.id == $me.workspace.id and .floating and .fullscreen == 0 and .mapped != false and .hidden != true)
-        | select(spot == $mine and sits(frame($rect; if tagged("omarchy-floating-workspace") then $bar_height else 0 end); box))
+        | select(spot == $mine and sits(frame($rect; if titled then $bar_height else 0 end); box))
         | { address, id: (.stableId | tostring) }] | sort_by([(.id | length), .id]) as $members
     | ($members | map(.address) | index($me.address)) as $at
     | select($at != null and ($members | length) > 1)
@@ -534,7 +538,7 @@ if [[ $mode == zone && -n $layout && $swap_zones == true && -z ${OMASIZER_SWAPPI
     (first(range($zones | length) as $i | select(fits(frame($zones[$i]); $window)) | $i) // null) as $from
     | select($from != null and ($zones[$from] | map(. * 1e6 | round)) != ($zone | map(. * 1e6 | round)))
     | first($others[] | select(.stableId as $id | ($memories[.address] | remembered($id) | .zones) == $zones)
-        | select(fills(frame($zone; if any(.tags[]?; . == "omarchy-floating-workspace" or . == "omarchy-floating-workspace*") then $bar_height else 0 end))))
+        | select(fills(frame($zone; if titled then $bar_height else 0 end))))
     | "\(.address) \($from)"')
   if [[ -n $swap ]]; then
     read -r swap_address swap_index <<<"$swap"
@@ -558,7 +562,7 @@ reflow_defs="$geometry"'
   # Each window that takes part: where it is, as a fraction of the screen, and the zone of
   # this layout it fills, if any (the span it remembers here, or a single zone).
   def taking_part: [$others[] | . as $w | [.at[0], .at[1], .size[0], .size[1]] as $box
-    | (if tagged("omarchy-floating-workspace") then $bar_height else 0 end) as $wbar
+    | (if titled then $bar_height else 0 end) as $wbar
     | ($memories[.address] | remembered($w.stableId | tostring)) as $memo
     | (if $memo != null and ($memo.zones | valid_layout) and ($memo.span | type) == "array" and ($memo.span | length) == 2
          and all($memo.span[]; type == "number" and . == floor and . >= 0 and . < ($memo.zones | length))

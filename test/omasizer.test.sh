@@ -40,8 +40,12 @@ expect $'hl.dsp.window.resize({ x = 941, y = 1120 })\nhl.dsp.window.move({ x = 1
 expect $'hl.dsp.window.resize({ x = 941, y = 1120 })\nhl.dsp.window.move({ x = 967, y = 68 })' --zone 0.5 0 0.5 1
 # Bottom-right quadrant.
 expect $'hl.dsp.window.resize({ x = 941, y = 538 })\nhl.dsp.window.move({ x = 967, y = 650 })' --zone .5 .5 .5 .5
-# A tiled window has no titlebar and is floated first.
+# A tiled window is floated first. Without Omarchy's titlebar tag it gets no titlebar.
 expect $'hl.dsp.window.float({ action = "enable" })\nhl.dsp.window.resize({ x = 1896, y = 1150 })\nhl.dsp.window.move({ x = 12, y = 38 })' --zone 0 0 1 1 0xdef
+# With it, as Omarchy 4.6 tags every window, floating gives it a titlebar on a tiled workspace
+# too, so the zone leaves room for it below the bar.
+CLIENTS='[{"address":"0xdef","stableId":"18000020","floating":false,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":[5,5],"size":[800,600],"tags":["omarchy-titlebar*"]}]' \
+  expect $'hl.dsp.window.float({ action = "enable" })\nhl.dsp.window.resize({ x = 941, y = 1120 })\nhl.dsp.window.move({ x = 12, y = 68 })' --zone 0 0 0.5 1 0xdef
 
 # Saved gaps replace Hyprland's: none at the edges, 20 between halves (10 on each side).
 mkdir -p "$tmp/omarchy"; echo '{"plugins":[{"id":"omasizer","outerGap":0,"innerGap":20}]}' >"$tmp/omarchy/shell.json"

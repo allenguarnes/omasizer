@@ -29,7 +29,10 @@ M.CYCLE_DESCRIPTION = "OmaSizer: cycle windows in a zone"
 -- Page Up and Page Down, by the names Hyprland binds them with.
 M.CYCLE_KEYS = { Prior = "prev", Next = "next" }
 
-local WORKSPACE_TAG = "omarchy-floating-workspace" -- windows Omarchy's floating mode gives titlebars
+-- Omarchy 4.6 gives every floating window a titlebar, on any workspace, through this tag;
+-- before that only windows on a floating workspace had one, and carried the second.
+local TITLEBAR_TAG = "omarchy-titlebar"
+local WORKSPACE_TAG = "omarchy-floating-workspace"
 
 local function has_tag(window, tag)
   for _, t in ipairs(window.tags or {}) do
@@ -81,7 +84,7 @@ function M.target(windows, x, y, bar, grab)
     local shown = window.pinned or (window.workspace and window.workspace.visible)
     if shown and window.visible and window.mapped and not window.hidden then
       local floating = window.floating and window.fullscreen == 0
-      local titled = floating and has_tag(window, WORKSPACE_TAG)
+      local titled = floating and (has_tag(window, TITLEBAR_TAG) or has_tag(window, WORKSPACE_TAG))
       -- XWayland popups and tooltips are floating windows too; only titled ones get the grab band.
       local banded = floating and (titled or not window.xwayland)
       local zone = M.zone(window, x, y, titled and bar or 0, banded and grab or 0)
