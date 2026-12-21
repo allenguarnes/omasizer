@@ -208,6 +208,54 @@ Item {
     }
   }
 
+  // Commands the menu hands over, run one after another here: the menu is unloaded when it
+  // closes, and choosing which windows go where places them one at a time, the last
+  // often after the menu has gone. A command given a tag answers with its output.
+  property var queue: []
+  // Minimized windows those commands bring back, by address without its 0x.
+  property var placing: ({})
+  signal answered(string tag, string output)
+
+  function run(command, tag) {
+    root.queue = root.queue.concat([{ command: command, tag: tag || "" }])
+    root.runNext()
+  }
+
+  function runNext() {
+    if (runner.running || runner.pending || !root.queue.length) return
+    var next = root.queue[0]
+    root.queue = root.queue.slice(1)
+    // A minimized window chosen for a zone comes back from the dock in its own zone: it must
+    // not settle into another one, as a window the dock brings back would.
+    var last = String(next.command[next.command.length - 1] || "").replace(/^0x/, "")
+    if (next.command.indexOf("--alone") >= 0 && root.minimized[last]) root.placing[last] = true
+    runner.tag = next.tag
+    runner.ends = 0
+    runner.pending = true
+    runner.command = next.command
+    runner.running = true
+  }
+
+  Process {
+    id: runner
+    property string tag: ""
+    // A run is over once it has exited and its output has ended, in either order.
+    property int ends: 0
+    property bool pending: false
+    stdout: StdioCollector {
+      id: runnerOutput
+      waitForEnd: true
+      onStreamFinished: runner.ended()
+    }
+    onExited: runner.ended()
+    function ended() {
+      if (++runner.ends < 2) return
+      runner.pending = false
+      if (runner.tag) root.answered(runner.tag, runnerOutput.text)
+      Qt.callLater(root.runNext)
+    }
+  }
+
   // Turning OmaSizer off, or the shell going away, takes its keys and right-click hook
   // with it; Hyprland would otherwise keep them until its config reloads.
   // It calls the hook already loaded, so it works even when the plugin's files are already gone.
@@ -249,7 +297,8 @@ Item {
           root.minimized[moved] = true
         } else if (root.minimized[moved]) {
           delete root.minimized[moved]
-          if (Number(parts[1]) >= 1 && root.settings.reflow)
+          if (root.placing[moved]) delete root.placing[moved]
+          else if (Number(parts[1]) >= 1 && root.settings.reflow)
             Quickshell.execDetached(["sh", "-c", "sleep 0.3; exec \"$0\" --settle \"$1\"", root.pluginDir + "bin/omasizer", moved])
         }
       }

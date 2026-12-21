@@ -1,6 +1,7 @@
 // OmaSizer's settings live in its entry in ~/.config/omarchy/shell.json:
 // { "id": "omasizer", "presets": [{ label, width, height }], "center": true, "clamp": true,
 //   "titlebarClick": true, "borderClick": true, "swap": true, "reflow": false, "overflow": "stack",
+//   "assist": false, "assistCrowded": false, "assistMinimized": false,
 //   "layouts": [{ name, zones: [[x, y, width, height], ...], starred }],
 //   "outerGap": 10, "innerGap": 10, "shortcut": "SUPER + ALT + Z", "moveKeys": "SUPER + CTRL + ALT",
 //   "growKeys": "SUPER + CTRL + ALT + SHIFT" }
@@ -306,6 +307,12 @@ function fromShellConfig(text) {
     // Off unless turned on: placing a window from a layout moves no other window.
     reflow: entry.reflow === true,
     overflow: OVERFLOW.indexOf(entry.overflow) >= 0 ? entry.overflow : "stack",
+    // Off unless turned on: picking a layout from the menu asks which windows go where,
+    // always, or only when there are more windows than zones to fill.
+    assist: entry.assist === true,
+    assistCrowded: entry.assistCrowded === true,
+    // And whether the windows minimized from the workspace are among those to choose from.
+    assistMinimized: entry.assistMinimized === true,
     layouts: Array.isArray(entry.layouts) ? sanitizeLayouts(entry.layouts) : defaultLayouts(),
     shortcut: entry.shortcut === "" ? "" : normalizeShortcut(entry.shortcut) || DEFAULT_SHORTCUT,
     moveKeys: entry.moveKeys === "" ? "" : normalizeModifiers(entry.moveKeys) || DEFAULT_MOVE_KEYS,

@@ -3,7 +3,7 @@
 # Resize the focused (or given) Hyprland window to a size, or place it in a zone.
 #   omasizer <width> <height> [window-address]
 #   omasizer [--layout <zones-json>] --zone <x> <y> <width> <height> [window-address]
-#   omasizer --layout <zones-json> --span <first> <last> [window-address]
+#   omasizer [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json>]] --layout <zones-json> --span <first> <last> [window-address]
 #   omasizer --move <left|right|up|down> <layouts-json> [window-address]
 #   omasizer --grow <left|right|up|down> <layouts-json> [window-address]
 #   omasizer --restore [window-address]
@@ -48,6 +48,21 @@
 # window in its zone there instead. --cycle brings the next (or previous) window sharing
 # the focused window's zone to the front; cascading, the zone restacks with it lowest.
 #
+# --assist is the menu asking to choose which windows go where: which window goes in each
+# zone of the layout this window leaves, whoever is in it now. "always" asks whenever there
+# is such a zone and a window that could follow, "crowded" only when more windows could follow
+# than there are such zones. Asking, it places the window alone, moves no other, and prints
+# the choice to make as one line of JSON: the layout's zones as boxes on the screen, the ones
+# to fill in order, and the windows that could go there, most recently focused first, each
+# with the zone of the layout it is in now, if any. With --minimized the windows minimized
+# from this workspace are offered too, after the others, and count as windows that could
+# follow. Not asking, it does what it would without --assist.
+# --alone places one window the user chose: it swaps, reflows and focuses nothing, and raises
+# the window so it shows in its zone; a minimized one comes back from the dock first.
+# --reflow reflows as if the setting were on. After the choosing, --chosen names the windows
+# chosen for a zone: they keep it, and every other window, in a zone of the layout or not,
+# goes where the overflow setting says.
+#
 # --span places the window across zones <first> to <last> of the layout (indices
 # from 0): it fills the smallest rectangle holding both. --grow keeps the zone the
 # span started from and moves its other end to the next zone in that direction,
@@ -74,7 +89,7 @@ fi
 usage() {
   echo "Usage: omasizer <width> <height> [window-address]" >&2
   echo "       omasizer [--layout <zones-json>] --zone <x> <y> <width> <height> [window-address]" >&2
-  echo "       omasizer --layout <zones-json> --span <first> <last> [window-address]" >&2
+  echo "       omasizer [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json>]] --layout <zones-json> --span <first> <last> [window-address]" >&2
   echo "       omasizer --move <left|right|up|down> <layouts-json> [window-address]" >&2
   echo "       omasizer --grow <left|right|up|down> <layouts-json> [window-address]" >&2
   echo "       omasizer --restore [window-address]" >&2
@@ -123,6 +138,29 @@ geometry='
   # One noted for another window that had the address is ignored; older ones have no stableId.
   def remembered($id): if type == "array" then { zones: ., span: null }
     elif type == "object" and (.zones | type) == "array" and (.stableId == null or .stableId == $id) then . else null end;'
+
+# At most one of these, and only with --layout and --span.
+assist="" assist_minimized="" alone="" force_reflow="" chosen="null"
+case ${1:-} in
+--assist)
+  [[ ${2:-} =~ ^(always|crowded)$ ]] || usage
+  assist=$2
+  shift 2
+  if [[ ${1:-} == --minimized ]]; then assist_minimized=1 && shift; fi
+  ;;
+--alone) alone=1 && shift ;;
+--reflow)
+  force_reflow=1
+  shift
+  if [[ ${1:-} == --chosen ]]; then
+    chosen=${2:-}
+    jq -e 'type == "array" and all(.[]; type == "string" and test("^0x[0-9a-f]+$"))' <<<"$chosen" >/dev/null 2>&1 || usage
+    chosen=$(jq -c . <<<"$chosen")
+    shift 2
+  fi
+  ;;
+esac
+[[ -z $assist$alone$force_reflow || (${1:-} == --layout && ${3:-} == --span) ]] || usage
 
 layout="" span="" trail=""
 if [[ ${1:-} == --layout ]]; then
@@ -237,6 +275,18 @@ else
 fi
 [[ -n $client ]] || { echo "omasizer: no window to resize" >&2; exit 1; }
 
+# A minimized window chosen for a zone comes back from the dock first, to the workspace it was
+# minimized from, as the dock brings it back: silently, without following it there. Read again,
+# it is on that workspace's monitor.
+if [[ -n $alone && $(jq -r '.workspace.name // ""' <<<"$client") == special:minimized ]]; then
+  from=$(jq -r 'first(.tags[]? | capture("^omarchy-minimized-from-(?<ws>[0-9]+)\\*?$").ws) // empty' <<<"$client")
+  [[ $from =~ ^[0-9]+$ ]] || { echo "omasizer: no workspace to bring the window back to" >&2; exit 1; }
+  hyprctl dispatch "hl.dsp.window.move({ window = \"address:$address\", workspace = \"$from\", follow = false })" >/dev/null 2>&1 \
+    || hyprctl dispatch movetoworkspacesilent "$from,address:$address" >/dev/null
+  client=$(hyprctl clients -j | jq -c --arg a "$address" 'first(.[] | select(.address == $a)) // empty')
+  [[ -n $client ]] || { echo "omasizer: no window to resize" >&2; exit 1; }
+fi
+
 shell_config=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json
 read -r center clamp outer_gap inner_gap swap_zones reflow_windows overflow < <(jq -r 'last(.plugins[]? | select(.id == "omasizer")) // {}
   | def gap: if type == "number" and . == floor and . >= 0 and . <= 200 then . else "-" end;
@@ -253,10 +303,11 @@ window="address:$address"
 stable_id=$(jq -r '.stableId // "" | tostring' <<<"$client")
 
 # Usable logical area of the window's monitor: rotated monitors swap axes, the bar's reserved space is excluded.
-read -r area_x area_y area_w area_h < <(hyprctl monitors -j | jq -r --argjson id "$monitor" '
+# Its name tells the menu which screen a choice of windows belongs on.
+read -r area_x area_y area_w area_h monitor_name < <(hyprctl monitors -j | jq -r --argjson id "$monitor" '
   first(.[] | select(.id == $id))
   | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end) as $px
-  | "\(.x + .reserved[0]) \(.y + .reserved[1]) \(($px[0] / .scale | floor) - .reserved[0] - .reserved[2]) \(($px[1] / .scale | floor) - .reserved[1] - .reserved[3])"')
+  | "\(.x + .reserved[0]) \(.y + .reserved[1]) \(($px[0] / .scale | floor) - .reserved[0] - .reserved[2]) \(($px[1] / .scale | floor) - .reserved[1] - .reserved[3]) \(.name // "")"')
 
 option_numbers() {
   hyprctl getoption "$1" -j 2>/dev/null | jq -r '(.css // .int // 0 | tostring)' || echo 0
@@ -461,7 +512,7 @@ fi
 # ends on this one. Spans across zones never swap.
 # OMASIZER_SWAPPING marks the call that moves the other window: it never swaps
 # itself, or the two would hand the swap back and forth forever.
-if [[ $mode == zone && -n $layout && $swap_zones == true && -z ${OMASIZER_SWAPPING:-} && -z $settling ]] \
+if [[ $mode == zone && -n $layout && $swap_zones == true && -z ${OMASIZER_SWAPPING:-} && -z $alone && -z $settling ]] \
   && jq -en --argjson s "${span:-null}" '$s == null or $s[0] == $s[1]' >/dev/null; then
   memories=$(jq -c 'if type == "object" then . else {} end' "$memory" 2>/dev/null) || memories='{}'
   others=$(hyprctl clients -j | jq -c --arg a "$address" --argjson ws "$(jq '.workspace.id // null' <<<"$client")" '
@@ -480,6 +531,39 @@ if [[ $mode == zone && -n $layout && $swap_zones == true && -z ${OMASIZER_SWAPPI
   fi
 fi
 
+# The windows that follow a window into a layout, and the zones open to them: shared by the
+# reflow and by the choice --assist offers.
+reflow_defs="$geometry"'
+  def middle: [.[0] + .[2] / 2, .[1] + .[3] / 2];
+  def within($rect): middle as [$x, $y]
+    | $x > $rect[0] and $x < $rect[0] + $rect[2] and $y > $rect[1] and $y < $rect[1] + $rect[3];
+  def distance($a; $b): ($a | middle) as [$ax, $ay] | ($b | middle) as [$bx, $by]
+    | ($ax - $bx) * ($ax - $bx) + ($ay - $by) * ($ay - $by);
+  def tagged($tag): any(.tags[]?; . == $tag or . == $tag + "*");
+  # Closest window and zone first, then the next closest of those left.
+  def pair($windows; $free): if ($windows | length) == 0 or ($free | length) == 0 then []
+    else ([$windows[] as $w | $free[] as $z | { w: $w, z: $z, d: distance($w.rect; $zones[$z]) }] | min_by([.d, .z])) as $best
+      | [{ address: $best.w.address, zone: $best.z }] + pair($windows - [$best.w]; $free - [$best.z]) end;
+  # Each window that takes part: where it is, as a fraction of the screen, and the zone of
+  # this layout it fills, if any (the span it remembers here, or a single zone).
+  def taking_part: [$others[] | . as $w | [.at[0], .at[1], .size[0], .size[1]] as $box
+    | (if tagged("omarchy-floating-workspace") then $bar_height else 0 end) as $wbar
+    | ($memories[.address] | remembered($w.stableId | tostring)) as $memo
+    | (if $memo != null and ($memo.zones | valid_layout) and ($memo.span | type) == "array" and ($memo.span | length) == 2
+         and all($memo.span[]; type == "number" and . == floor and . >= 0 and . < ($memo.zones | length))
+       then span_zone($memo.zones; $memo.span) | (if sits(frame(.; $wbar); $box) then . else null end) else null end) as $placed
+    | (if $placed != null and $memo.zones == $zones then $placed
+       else first($zones[] | select(sits(frame(.; $wbar); $box))) // null end) as $sits
+    # Once the user has chosen, only a chosen window keeps its zone.
+    | (if $chosen != null and (.address | IN($chosen[]) | not) then null else $sits end) as $here
+    | select($here != null or $placed != null or tagged("omarchy-mode-floated"))
+    | { address, here: $here, sits: $sits,
+        rect: [($box[0] - $area[0]) / $area[2], ($box[1] - $area[1]) / $area[3], $box[2] / $area[2], $box[3] / $area[3]] }];
+  # The zones this window leaves, and of those the free ones: no window kept in this layout is in them.
+  def left_zones: [range($zones | length) as $i | select($zones[$i] | within($target) | not) | $i];
+  def free_zones($windows; $left):
+    [$left[] | . as $i | select(any($windows[] | select(.here != null); . as $k | $zones[$i] | within($k.here)) | not)];'
+
 # Placed in a zone of a layout from the menu (or --layout), or moved by the arrow keys into
 # a layout it wasn't on, with reflow on: the other windows on this workspace follow it into
 # the layout. That is every window in a zone of another layout
@@ -493,8 +577,11 @@ fi
 # Picking a layout is asking for it, so the menu always reflows, also into the layout the
 # window is already on: a window dragged out of its zone comes back. An arrow key only
 # nudges the window, so within the layout it is on it reflows nothing.
-switched=false
-if [[ $mode == zone && -n $layout && $reflow_windows == true && -z ${OMASIZER_SWAPPING:-} && -z $settling ]]; then
+# With --assist the user may choose instead, reflow on or off: then none of them moves here.
+reflowing=$reflow_windows
+[[ -z $force_reflow ]] || reflowing=true
+switched=false assist_plan=""
+if [[ $mode == zone && -n $layout && ($reflowing == true || -n $assist) && -z ${OMASIZER_SWAPPING:-} && -z $alone && -z $settling ]]; then
   memories=$(jq -c 'if type == "object" then . else {} end' "$memory" 2>/dev/null) || memories='{}'
   if [[ -z $arrowed ]]; then
     switched=true
@@ -504,36 +591,50 @@ if [[ $mode == zone && -n $layout && $reflow_windows == true && -z ${OMASIZER_SW
   fi
 fi
 if [[ $switched == true ]]; then
-  others=$(hyprctl clients -j | jq -c --arg a "$address" --argjson ws "$(jq '.workspace.id // null' <<<"$client")" '
+  clients=$(hyprctl clients -j) || clients='[]'
+  workspace=$(jq '.workspace.id // null' <<<"$client")
+  others=$(jq -c --arg a "$address" --argjson ws "$workspace" '
     map(select(.address != $a and .workspace.id == $ws and .floating and .fullscreen == 0 and (.pinned | not)
-      and .mapped != false and .hidden != true))') || others='[]'
-  reflow=$(jq -rn "${frame_args[@]}" --argjson zones "$layout" --argjson target "[$zone_x, $zone_y, $zone_w, $zone_h]" \
-    --argjson memories "${memories:-\{\}}" --argjson others "${others:-[]}" "$geometry"'
-    def middle: [.[0] + .[2] / 2, .[1] + .[3] / 2];
-    def within($rect): middle as [$x, $y]
-      | $x > $rect[0] and $x < $rect[0] + $rect[2] and $y > $rect[1] and $y < $rect[1] + $rect[3];
-    def distance($a; $b): ($a | middle) as [$ax, $ay] | ($b | middle) as [$bx, $by]
-      | ($ax - $bx) * ($ax - $bx) + ($ay - $by) * ($ay - $by);
-    def tagged($tag): any(.tags[]?; . == $tag or . == $tag + "*");
-    # Closest window and zone first, then the next closest of those left.
-    def pair($windows; $free): if ($windows | length) == 0 or ($free | length) == 0 then []
-      else ([$windows[] as $w | $free[] as $z | { w: $w, z: $z, d: distance($w.rect; $zones[$z]) }] | min_by([.d, .z])) as $best
-        | [{ address: $best.w.address, zone: $best.z }] + pair($windows - [$best.w]; $free - [$best.z]) end;
-    # Each window that takes part: where it is, as a fraction of the screen, and the zone of
-    # this layout it fills, if any (the span it remembers here, or a single zone).
-    [$others[] | . as $w | [.at[0], .at[1], .size[0], .size[1]] as $box
-      | (if tagged("omarchy-floating-workspace") then $bar_height else 0 end) as $wbar
-      | ($memories[.address] | remembered($w.stableId | tostring)) as $memo
-      | (if $memo != null and ($memo.zones | valid_layout) and ($memo.span | type) == "array" and ($memo.span | length) == 2
-           and all($memo.span[]; type == "number" and . == floor and . >= 0 and . < ($memo.zones | length))
-         then span_zone($memo.zones; $memo.span) | (if sits(frame(.; $wbar); $box) then . else null end) else null end) as $placed
-      | (if $placed != null and $memo.zones == $zones then $placed
-         else first($zones[] | select(sits(frame(.; $wbar); $box))) // null end) as $here
-      | select($here != null or $placed != null or tagged("omarchy-mode-floated"))
-      | { address, here: $here,
-          rect: [($box[0] - $area[0]) / $area[2], ($box[1] - $area[1]) / $area[3], $box[2] / $area[2], $box[3] / $area[3]] }] as $windows
-    | [range($zones | length) as $i | select($zones[$i] | within($target) | not) | $i] as $left
-    | [$left[] | . as $i | select(any($windows[] | select(.here != null); . as $k | $zones[$i] | within($k.here)) | not)] as $free
+      and .mapped != false and .hidden != true))' <<<"$clients") || others='[]'
+  # The windows minimized from this workspace, waiting in the dock: offered only with --minimized.
+  parked='[]'
+  if [[ -n $assist_minimized ]]; then
+    parked=$(jq -c --arg from "omarchy-minimized-from-$workspace" '
+      map(select(.workspace.name == "special:minimized" and any(.tags[]?; . == $from or . == $from + "*"))
+        | . + { minimized: true })' <<<"$clients") || parked='[]'
+  fi
+  reflow_args=("${frame_args[@]}" --argjson zones "$layout" --argjson target "[$zone_x, $zone_y, $zone_w, $zone_h]"
+    --argjson memories "${memories:-\{\}}" --argjson others "${others:-[]}" --argjson chosen "$chosen")
+  # The choice is offered for every zone this window leaves, whoever is in it, when a window
+  # could follow; crowded, only when more could follow than there are such zones, or when the
+  # reflow would leave one of them without a zone. It names the
+  # screen and this window, every zone of the layout as a box there (borders included, the
+  # titlebar too), the zones to fill in order, and the windows that could take them, most
+  # recently focused first, each with the zone of the layout it sits in now, if any.
+  if [[ -n $assist ]]; then
+    assist_plan=$(jq -cn "${reflow_args[@]}" --arg assist "$assist" --arg monitor "$monitor_name" --arg window "$address" \
+      --argjson parked "${parked:-[]}" "$reflow_defs"'
+      taking_part as $windows | left_zones as $free
+      | ([$windows[] | .address] as $taking | [$others | sort_by(.focusHistoryID // 1e9)[] | select(.address | IN($taking[]))])
+          as $order
+      | ([$order[] | . as $o | first($windows[] | select(.address == $o.address)) as $w
+          | $o + { zone: (if $w.sits == null then null else first(range($zones | length) as $i | select($zones[$i] | within($w.sits)) | $i) // null end) }]
+          + ($parked | sort_by(.focusHistoryID // 1e9) | map(. + { zone: null }))) as $choices
+      # Crowded is also when the reflow would leave a window without a zone (one kept in a span
+      # of zones takes them all), so with the choice not offered, nothing is sent where it goes.
+      | ([$windows[] | select(.here == null)] | length) as $moving
+      | (free_zones($windows; $free) | length) as $open
+      | select(($free | length) > 0 and ($choices | length) > 0
+          and ($assist == "always" or ($choices | length) > ($free | length) or $moving > $open))
+      | { monitor: $monitor, window: $window, free: $free,
+          zones: [$zones[] | frame(.; 0) | [.[0] - $border, .[1] - $border, .[2] + 2 * $border, .[3] + 2 * $border]],
+          windows: [$choices[] | { address, class: (.class // "" | tostring), title: (.title // "" | tostring),
+            minimized: (.minimized == true), zone }] }') || assist_plan=""
+  fi
+fi
+if [[ $switched == true && -z $assist_plan && $reflowing == true ]]; then
+  reflow=$(jq -rn "${reflow_args[@]}" "$reflow_defs"'
+    taking_part as $windows | left_zones as $left | free_zones($windows; $left) as $free
     | [$windows[] | select(.here == null)] as $moving
     | pair($moving; $free) as $paired
     | ($paired | map(.address)) as $done
@@ -591,7 +692,7 @@ remember() {
 # The window moved aside by a swap keeps out of focus, so a quick second keypress
 # can't act on it; it is floating and not fullscreen, so nothing below needs focus.
 # A settled window keeps whatever focus it came back with, unless a window went to the dock for it.
-if [[ -z ${OMASIZER_SWAPPING:-} && ( -z $settling || -n $refocus ) ]]; then
+if [[ -z ${OMASIZER_SWAPPING:-} && -z $alone && ( -z $settling || -n $refocus ) ]]; then
   hypr_dispatch "hl.dsp.focus({ window = \"$window\" })" focuswindow "$window"
 fi
 
@@ -638,7 +739,8 @@ else
   hypr_dispatch "hl.dsp.window.move({ window = \"$window\", x = $x, y = $y })" movewindowpixel exact "$x" "$y,$window"
 fi
 # A window down a cascade goes over the ones above it, so their titles show and its own window does.
-(( level == 0 )) || hypr_dispatch "hl.dsp.window.alter_zorder({ mode = \"top\", window = \"$window\" })" alterzorder "top,$window"
+# So does a window the user chose for a zone, over the windows still waiting to be chosen.
+(( level == 0 )) && [[ -z $alone ]] || hypr_dispatch "hl.dsp.window.alter_zorder({ mode = \"top\", window = \"$window\" })" alterzorder "top,$window"
 
 # Note where the window was, unless it is still where OmaSizer last put it: then the
 # place noted before that stands. Where it is now is read back from Hyprland, which
@@ -658,3 +760,6 @@ if [[ -n $layout || $mode == size ]]; then
   remember "$memory" "$(jq -cn --argjson l "${layout:-null}" --argjson s "${span:-null}" --argjson t "${trail:-[]}" --arg id "$stable_id" \
     'if $l == null then null else { zones: $l, span: $s, stableId: $id } + (if $t == [] then {} else { trail: $t } end) end')"
 fi
+
+# Asked to choose, the menu gets the choice once the window is in its place.
+[[ -z $assist_plan ]] || printf '%s\n' "$assist_plan"

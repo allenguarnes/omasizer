@@ -26,6 +26,9 @@ Column {
   property bool swap: true
   property bool reflow: false
   property string overflow: "stack"
+  property bool assist: false
+  property bool assistCrowded: false
+  property bool assistMinimized: false
   property string shortcut: ""
   // OmaSizer's service: it registers the shortcut and knows what else is bound.
   property var service: null
@@ -75,7 +78,8 @@ Column {
 
   function trySave() {
     if (root.valid) root.saved({ presets: Presets.sanitize(root.draft), center: root.center, clamp: root.clamp,
-      titlebarClick: root.titlebarClick, borderClick: root.borderClick, swap: root.swap, reflow: root.reflow, overflow: root.overflow, shortcut: root.shortcut, moveKeys: root.moveKeys, growKeys: root.growKeys, layouts: root.layouts,
+      titlebarClick: root.titlebarClick, borderClick: root.borderClick, swap: root.swap, reflow: root.reflow, overflow: root.overflow,
+      assist: root.assist, assistCrowded: root.assistCrowded, assistMinimized: root.assistMinimized, shortcut: root.shortcut, moveKeys: root.moveKeys, growKeys: root.growKeys, layouts: root.layouts,
       outerGap: Number(root.outerGap), innerGap: Number(root.innerGap) })
   }
 
@@ -96,6 +100,9 @@ Column {
     root.swap = settings.swap
     root.reflow = settings.reflow
     root.overflow = settings.overflow
+    root.assist = settings.assist
+    root.assistCrowded = settings.assistCrowded
+    root.assistMinimized = settings.assistMinimized
     root.shortcut = settings.shortcut
     root.moveKeys = settings.moveKeys
     root.growKeys = settings.growKeys
@@ -500,12 +507,13 @@ Column {
     SwitchRow { key: "reflow"; text: root.strings.t("settings.reflow") }
 
     // What happens to a window a layout has no zone left for. It belongs to the reflow switch
-    // above, which is the only way a window ends up without a zone: indented under it, joined
-    // to it by a rule, and dimmed and out of reach (Tab included) while it is off.
+    // above: indented under it, joined to it by a rule, and dimmed and out of reach (Tab
+    // included) while it is off, unless choosing which windows go where (below) is on, which
+    // leaves windows without a zone too.
     Item {
       width: root.width
       height: overflowColumn.implicitHeight
-      enabled: root.reflow
+      enabled: root.reflow || root.assist
       opacity: enabled ? 1 : 0.4
 
       Rectangle {
@@ -558,6 +566,47 @@ Column {
           font.pixelSize: Style.font.bodySmall
           opacity: 0.6
           text: root.strings.t("settings.overflowHint")
+        }
+      }
+    }
+
+    // Picking a layout from the menu asks which window goes in each of its other zones. Its "only when
+    // crowded" switch belongs to it the way the overflow choice belongs to reflow.
+    SwitchRow { key: "assist"; text: root.strings.t("settings.assist") }
+
+    Item {
+      width: root.width
+      height: assistColumn.implicitHeight
+      enabled: root.assist
+      opacity: enabled ? 1 : 0.4
+
+      Rectangle {
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.leftMargin: Style.space(6)
+        width: Math.max(1, Style.space(2))
+        radius: width / 2
+        color: Commons.Color.menu.text
+        opacity: 0.3
+      }
+
+      Column {
+        id: assistColumn
+        anchors.left: parent.left
+        anchors.leftMargin: Style.space(20)
+        anchors.right: parent.right
+        spacing: Style.spacing.sm
+
+        SwitchRow { width: parent.width; key: "assistCrowded"; text: root.strings.t("settings.assistCrowded") }
+        SwitchRow { width: parent.width; key: "assistMinimized"; text: root.strings.t("settings.assistMinimized") }
+
+        Label {
+          width: parent.width
+          wrapMode: Text.WordWrap
+          font.pixelSize: Style.font.bodySmall
+          opacity: 0.6
+          text: root.strings.t("settings.assistHint").arg(root.strings.t("settings.overflow"))
         }
       }
     }

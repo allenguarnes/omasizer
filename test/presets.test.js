@@ -43,14 +43,19 @@ assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", layouts: [
 assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", layouts: [] }] }).layouts, [])
 
 // A saved entry wins, with invalid presets dropped and an empty list kept empty.
-assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", center: false, clamp: false, titlebarClick: false, borderClick: false, swap: false, reflow: true, overflow: "cascade", presets: [
+assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", center: false, clamp: false, titlebarClick: false, borderClick: false, swap: false, reflow: true, overflow: "cascade", assist: true, assistCrowded: true, assistMinimized: true, presets: [
   { width: 800, height: 600 }, { width: "x", height: 1 }, { width: -5, height: 5 }, { width: 1.5, height: 2 },
   { width: 20000, height: 5 }, { label: "Big", width: "1920", height: 1080 }
-] }] }), { presets: [{ label: "", width: 800, height: 600 }, { label: "Big", width: 1920, height: 1080 }], center: false, clamp: false, titlebarClick: false, borderClick: false, swap: false, reflow: true, overflow: "cascade", layouts: read({}).layouts, outerGap: null, innerGap: null, shortcut: "SUPER + ALT + Z", moveKeys: "SUPER + CTRL + ALT", growKeys: "SUPER + CTRL + ALT + SHIFT" })
+] }] }), { presets: [{ label: "", width: 800, height: 600 }, { label: "Big", width: 1920, height: 1080 }], center: false, clamp: false, titlebarClick: false, borderClick: false, swap: false, reflow: true, overflow: "cascade", assist: true, assistCrowded: true, assistMinimized: true, layouts: read({}).layouts, outerGap: null, innerGap: null, shortcut: "SUPER + ALT + Z", moveKeys: "SUPER + CTRL + ALT", growKeys: "SUPER + CTRL + ALT + SHIFT" })
 assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", presets: [] }] }).presets, [])
 // Overflow is one of three choices; anything else stacks.
 for (const value of ["stack", "cascade", "minimize"]) assert.strictEqual(read({ plugins: [{ id: "omasizer", overflow: value }] }).overflow, value)
 for (const value of ["Cascade", "tile", 1, null, true]) assert.strictEqual(read({ plugins: [{ id: "omasizer", overflow: value }] }).overflow, "stack", String(value))
+// Choosing which windows go where, only when crowded, and with minimized windows, are on only when saved as true.
+for (const key of ["assist", "assistCrowded", "assistMinimized"]) {
+  assert.strictEqual(read({})[key], false, key)
+  for (const value of ["true", 1, null, {}]) assert.strictEqual(read({ plugins: [{ id: "omasizer", [key]: value }] })[key], false, key + " " + String(value))
+}
 // Page Up and Page Down with the move modifiers: free, or held by another bind under either name.
 const page = (key, modmask, description) => ({ key, modmask, description })
 assert.strictEqual(ctx.cycleConflict([page("Prior", 76, "OmaSizer: cycle windows in a zone"), page("Page_Down", 72, "Other mods")], "SUPER + CTRL + ALT"), null)
