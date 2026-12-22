@@ -62,6 +62,9 @@ FS=2 expect $'hl.dsp.window.fullscreen({ mode = "fullscreen", action = "unset", 
 # Sizes clamp to the usable area and center, or keep their place when centering is off.
 expect $'hl.dsp.window.resize({ x = 800, y = 600 })\nhl.dsp.window.center({  })' 800 600
 expect $'hl.dsp.window.resize({ x = 1920, y = 1174 })\nhl.dsp.window.center({  })' 5000 5000
+# Centered over the windows already there, the window is raised last, even with the focus already on it.
+[[ $(tail -n 1 "$LOG") == 'hl.dsp.window.alter_zorder({ mode = "top", window = "address:0xabc" })' ]] \
+  || { printf 'preset not raised:\n%s\n' "$(cat "$LOG")" >&2; exit 1; }
 mkdir -p "$tmp/omarchy"; echo '{"plugins":[{"id":"omasizer","center":false,"clamp":false}]}' >"$tmp/omarchy/shell.json"
 expect $'hl.dsp.window.resize({ x = 5000, y = 5000 })\nhl.dsp.window.move({ x = 300, y = 200 })' 5000 5000
 
@@ -235,48 +238,48 @@ rm -f "$tmp/omasizer-layouts.json" "$tmp/omasizer-restore.json"
 export CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120),$(win 0x789 967 68 941 1120 2)]"
 echo "{$(note 0xdef "$halves" 1),$(note 0x789 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
 reflow_on
-AT=12,68 SIZE=941,1120 expect_moved $'0xdef resize 624,1120\n0xdef move 1284,68\n0xabc resize 624,1120\n0xabc move 12,68' --layout "$thirds" --span 0 0
+AT=12,68 SIZE=941,1120 expect_moved $'0xdef resize 624,1120\n0xdef move 1284,68\n0xabc resize 624,1120\n0xabc move 12,68\n0xabc raise' --layout "$thirds" --span 0 0
 [[ $(jq -c '."0xdef" | [.zones, .span]' "$tmp/omasizer-layouts.json") == "[$thirds,[2,2]]" ]] || { echo "reflow memory: $(cat "$tmp/omasizer-layouts.json")" >&2; exit 1; }
 [[ $(grep -c 'hl.dsp.focus' "$LOG") == 1 ]] && grep -q 'hl.dsp.focus({ window = "address:0xabc" })' "$LOG" || { echo "reflow focused: $(grep 'hl.dsp.focus' "$LOG")" >&2; exit 1; }
 # Off, the default, only the window itself moves.
 echo "{$(note 0xdef "$halves" 1)}" >"$tmp/omasizer-layouts.json"
 rm "$tmp/omarchy/shell.json"
-AT=12,68 SIZE=941,1120 expect_moved $'0xabc resize 624,1120\n0xabc move 12,68' --layout "$thirds" --span 0 0
+AT=12,68 SIZE=941,1120 expect_moved $'0xabc resize 624,1120\n0xabc move 12,68\n0xabc raise' --layout "$thirds" --span 0 0
 
 # Thirds to halves, more windows than free zones: the nearest takes the free half, and the
 # one left over shares the nearest half the window didn't take.
 export CLIENTS="[$(win 0xabc 12 68 624 1120),$(win 0xdef 650 68 619 1120),$(win 0x123 1284 68 624 1120)]"
 echo "{$(note 0xdef "$thirds" 1),$(note 0x123 "$thirds" 2)}" >"$tmp/omasizer-layouts.json"
 reflow_on
-AT=12,68 SIZE=624,1120 expect_moved $'0x123 resize 941,1120\n0x123 move 967,68\n0xdef resize 941,1120\n0xdef move 967,68\n0xabc resize 941,1120\n0xabc move 12,68' --layout "$halves" --span 0 0
+AT=12,68 SIZE=624,1120 expect_moved $'0x123 resize 941,1120\n0x123 move 967,68\n0xdef resize 941,1120\n0xdef move 967,68\n0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --layout "$halves" --span 0 0
 # A window that covers the whole layout leaves the others where they are.
 echo "{$(note 0xdef "$thirds" 1),$(note 0x123 "$thirds" 2)}" >"$tmp/omasizer-layouts.json"
-AT=12,68 SIZE=624,1120 expect_moved $'0xabc resize 1896,1120\n0xabc move 12,68' --layout '[[0,0,1,1]]' --span 0 0
+AT=12,68 SIZE=624,1120 expect_moved $'0xabc resize 1896,1120\n0xabc move 12,68\n0xabc raise' --layout '[[0,0,1,1]]' --span 0 0
 
 # A window already on the layout keeps its zone, which is not free; a window moved by hand
 # since it was placed, and one never placed, stay where they are unless the floating mode
 # floated them: dialogs and apps that float on their own are not pulled into zones.
 export CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 1284 68 624 1120),$(win 0x123 967 68 941 1120),$(win 0x456 100 100 500 300),$(win 0x457 200 200 500 300)]"
 echo "{$(note 0xdef "$thirds" 2),$(note 0x123 "$halves" 1),$(note 0x456 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
-AT=12,68 SIZE=941,1120 expect_moved $'0x123 resize 619,1120\n0x123 move 650,68\n0xabc resize 624,1120\n0xabc move 12,68' --layout "$thirds" --span 0 0
+AT=12,68 SIZE=941,1120 expect_moved $'0x123 resize 619,1120\n0x123 move 650,68\n0xabc resize 624,1120\n0xabc move 12,68\n0xabc raise' --layout "$thirds" --span 0 0
 # The arrow keys reflow too: a free window moves into the nearest zone of the starred layout.
 # A window that fills a zone of it keeps that zone, placed by OmaSizer or not.
 echo "{$(note 0x123 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
-AT=100,100 SIZE=300,300 expect_moved $'0x123 resize 619,1120\n0x123 move 650,68\n0xabc resize 624,1120\n0xabc move 12,68' --move right "$tspec"
+AT=100,100 SIZE=300,300 expect_moved $'0x123 resize 619,1120\n0x123 move 650,68\n0xabc resize 624,1120\n0xabc move 12,68\n0xabc raise' --move right "$tspec"
 # A window the floating mode floated follows too, placed or not: here one stacked a few
 # pixels off the left half takes the middle third, and the right half's window the right one.
 export CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120 1 floated),$(win 0x999 9 69 941 1120 1 floated)]"
 echo "{$(note 0xdef "$halves" 1)}" >"$tmp/omasizer-layouts.json"
-AT=12,68 SIZE=941,1120 expect_moved $'0xdef resize 624,1120\n0xdef move 1284,68\n0x999 resize 619,1120\n0x999 move 650,68\n0xabc resize 624,1120\n0xabc move 12,68' --layout "$thirds" --span 0 0
+AT=12,68 SIZE=941,1120 expect_moved $'0xdef resize 624,1120\n0xdef move 1284,68\n0x999 resize 619,1120\n0x999 move 650,68\n0xabc resize 624,1120\n0xabc move 12,68\n0xabc raise' --layout "$thirds" --span 0 0
 # Picked again from the menu, the layout the window is already on is applied again: a
 # window dragged out of its zone comes back into the free one.
 export CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 400 300 900 700 1 floated)]"
 echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note 0xdef "$halves" 1)}" >"$tmp/omasizer-layouts.json"
-AT=12,68 SIZE=941,1120 expect_moved $'0xdef resize 941,1120\n0xdef move 967,68\n0xabc resize 941,1120\n0xabc move 12,68' --layout "$halves" --span 0 0
+AT=12,68 SIZE=941,1120 expect_moved $'0xdef resize 941,1120\n0xdef move 967,68\n0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --layout "$halves" --span 0 0
 # An arrow key moving within the layout it is already on reflows nothing.
 export CLIENTS="[$(win 0xabc 12 68 624 1120),$(win 0x999 300 300 500 400 1 floated)]"
 echo '{"0xabc":{"zones":'"$thirds"',"span":[0,0],"stableId":"18000012"}}' >"$tmp/omasizer-layouts.json"
-AT=12,68 SIZE=624,1120 expect_moved $'0xabc resize 619,1120\n0xabc move 650,68' --move right "$tspec"
+AT=12,68 SIZE=624,1120 expect_moved $'0xabc resize 619,1120\n0xabc move 650,68\n0xabc raise' --move right "$tspec"
 
 # Settle: a window back from the dock drops into the free zone of its workspace's layout
 # nearest where it came back, the layout most windows there are in. It takes no focus.
@@ -332,10 +335,10 @@ overflow() { echo '{"plugins":[{"id":"omasizer","reflow":true,"overflow":"'"$1"'
 export CLIENTS="[$(win 0xabc 12 68 624 1120),$(win 0xdef 650 68 619 1120),$(win 0x123 1284 68 624 1120)]"
 echo "{$(note 0xdef "$thirds" 1),$(note 0x123 "$thirds" 2)}" >"$tmp/omasizer-layouts.json"
 overflow cascade
-AT=12,68 SIZE=624,1120 expect_moved $'0x123 resize 941,1120\n0x123 move 967,68\n0xdef resize 941,1086\n0xdef move 967,102\n0xdef raise\n0xabc resize 941,1120\n0xabc move 12,68' --layout "$halves" --span 0 0
+AT=12,68 SIZE=624,1120 expect_moved $'0x123 resize 941,1120\n0x123 move 967,68\n0xdef resize 941,1086\n0xdef move 967,102\n0xdef raise\n0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --layout "$halves" --span 0 0
 echo "{$(note 0xdef "$thirds" 1),$(note 0x123 "$thirds" 2)}" >"$tmp/omasizer-layouts.json"
 overflow minimize
-AT=12,68 SIZE=624,1120 expect_moved $'0x123 resize 941,1120\n0x123 move 967,68\n0xdef minimize\n0xabc resize 941,1120\n0xabc move 12,68' --layout "$halves" --span 0 0
+AT=12,68 SIZE=624,1120 expect_moved $'0x123 resize 941,1120\n0x123 move 967,68\n0xdef minimize\n0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --layout "$halves" --span 0 0
 # Back from the dock with no zone free: it cascades under the windows there, a cascaded one
 # counting too, or takes the zone and sends its window to the dock, and takes focus back.
 export CLIENTS="[$(win 0xdef 12 68 941 1120),$(win 0x456 967 68 941 1120),$(win 0x999 1500 300 400 400 1 floated)]"
@@ -348,7 +351,7 @@ expect_moved $'0x999 resize 941,1052\n0x999 move 967,136\n0x999 raise' --settle 
 export CLIENTS="[$(win 0xdef 12 68 941 1120),$(win 0x456 967 68 941 1120),$(win 0x999 1500 300 400 400 1 floated)]"
 echo "{$(note 0xdef "$halves" 0),$(note 0x456 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
 overflow minimize
-expect_moved $'0x456 minimize\n0x999 resize 941,1120\n0x999 move 967,68' --settle 0x999
+expect_moved $'0x456 minimize\n0x999 resize 941,1120\n0x999 move 967,68\n0x999 raise' --settle 0x999
 grep -q 'hl.dsp.focus({ window = "address:0x999" })' "$LOG" || { echo "settle didn't take focus back" >&2; exit 1; }
 # A new window still only fills a free zone, whatever the setting.
 expect_moved "" --fill 0x999
@@ -363,17 +366,17 @@ overflow minimize
 got=$(AT=12,68 SIZE=624,1120 plan --assist crowded --layout "$halves" --span 0 0)
 [[ $(jq -c '[.monitor, .window, .free, .zones, [.windows[].address]]' <<<"$got") == '["","0xabc",[1],[[10,36,945,1154],[965,36,945,1154]],["0x123","0xdef"]]' ]] \
   || { echo "assist plan: $got" >&2; exit 1; }
-[[ $(moved_log) == $'0xabc resize 941,1120\n0xabc move 12,68' ]] || { echo "assist moved: $(moved_log)" >&2; exit 1; }
+[[ $(moved_log) == $'0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' ]] || { echo "assist moved: $(moved_log)" >&2; exit 1; }
 # Two windows into thirds leave room for both: crowded doesn't ask, and reflow does what it
 # always does (here off, so nothing else moves); "always" asks.
 export CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120)]"
 echo "{$(note 0xdef "$halves" 1)}" >"$tmp/omasizer-layouts.json"
 rm "$tmp/omarchy/shell.json"
 [[ -z $(AT=12,68 SIZE=941,1120 plan --assist crowded --layout "$thirds" --span 0 0) ]] || { echo "crowded asked with room to spare" >&2; exit 1; }
-[[ $(moved_log) == $'0xabc resize 624,1120\n0xabc move 12,68' ]] || { echo "crowded moved: $(moved_log)" >&2; exit 1; }
+[[ $(moved_log) == $'0xabc resize 624,1120\n0xabc move 12,68\n0xabc raise' ]] || { echo "crowded moved: $(moved_log)" >&2; exit 1; }
 reflow_on
 [[ -z $(AT=12,68 SIZE=941,1120 plan --assist crowded --layout "$thirds" --span 0 0) ]] || { echo "crowded asked with room to spare" >&2; exit 1; }
-[[ $(moved_log) == $'0xdef resize 624,1120\n0xdef move 1284,68\n0xabc resize 624,1120\n0xabc move 12,68' ]] || { echo "crowded reflow: $(moved_log)" >&2; exit 1; }
+[[ $(moved_log) == $'0xdef resize 624,1120\n0xdef move 1284,68\n0xabc resize 624,1120\n0xabc move 12,68\n0xabc raise' ]] || { echo "crowded reflow: $(moved_log)" >&2; exit 1; }
 echo "{$(note 0xdef "$halves" 1)}" >"$tmp/omasizer-layouts.json"
 got=$(AT=12,68 SIZE=941,1120 plan --assist always --layout "$thirds" --span 0 0)
 [[ $(jq -c '[.free, [.windows[].address]]' <<<"$got") == '[[1,2],["0xdef"]]' ]] || { echo "always plan: $got" >&2; exit 1; }
@@ -383,7 +386,7 @@ export CLIENTS="$(jq -c '.[1].focusHistoryID = 2 | .[2].focusHistoryID = 1' <<<"
 echo "{$(note 0xdef "$halves" 1)}" >"$tmp/omasizer-layouts.json"
 got=$(AT=12,68 SIZE=941,1120 plan --assist crowded --layout "$halves" --span 0 0)
 [[ $(jq -c '[.free, [.windows[] | [.address, .zone]]]' <<<"$got") == '[[1],[["0x123",null],["0xdef",1]]]' ]] || { echo "kept window plan: $got" >&2; exit 1; }
-[[ $(moved_log) == $'0xabc resize 941,1120\n0xabc move 12,68' ]] || { echo "kept window moved: $(moved_log)" >&2; exit 1; }
+[[ $(moved_log) == $'0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' ]] || { echo "kept window moved: $(moved_log)" >&2; exit 1; }
 # A window kept across two quadrants takes both: two more windows for the one quadrant left
 # is crowded, though three windows don't outnumber the three quadrants to fill.
 export CLIENTS="[$(win 0xabc 12 68 941 538),$(win 0xdef 967 68 941 1120),$(win 0x123 300 300 500 400 1 floated),$(win 0x456 400 400 500 400 1 floated)]"
@@ -395,7 +398,7 @@ got=$(AT=12,68 SIZE=941,538 plan --assist crowded --layout "$quads" --span 0 0)
 export CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120),$(win 0x123 967 68 941 1120 1 floated)]"
 echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note 0xdef "$halves" 1),$(note 0x123 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
 echo '{"plugins":[{"id":"omasizer","overflow":"minimize"}]}' >"$tmp/omarchy/shell.json"
-AT=12,68 SIZE=941,1120 expect_moved $'0xdef minimize\n0xabc resize 941,1120\n0xabc move 12,68' --reflow --chosen '["0x123"]' --layout "$halves" --span 0 0
+AT=12,68 SIZE=941,1120 expect_moved $'0xdef minimize\n0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --reflow --chosen '["0x123"]' --layout "$halves" --span 0 0
 rm "$tmp/omarchy/shell.json"
 # Nothing could follow, or no zone is free: nothing to ask.
 export CLIENTS="[$(win 0xabc 12 68 941 1120)]"
@@ -413,9 +416,9 @@ expect_moved $'0x123 resize 619,1120\n0x123 move 650,68\n0x123 raise' --alone --
 export CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120),$(win 0x123 300 300 500 400 1 floated)]"
 echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note 0xdef "$halves" 1)}" >"$tmp/omasizer-layouts.json"
 echo '{"plugins":[{"id":"omasizer","overflow":"minimize"}]}' >"$tmp/omarchy/shell.json"
-AT=12,68 SIZE=941,1120 expect_moved $'0xabc resize 941,1120\n0xabc move 12,68' --layout "$halves" --span 0 0
+AT=12,68 SIZE=941,1120 expect_moved $'0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --layout "$halves" --span 0 0
 [[ $(grep -c minimize "$LOG") == 0 ]] || { echo "reflow off sent a window to the dock" >&2; exit 1; }
-AT=12,68 SIZE=941,1120 expect_moved $'0x123 minimize\n0xabc resize 941,1120\n0xabc move 12,68' --reflow --layout "$halves" --span 0 0
+AT=12,68 SIZE=941,1120 expect_moved $'0x123 minimize\n0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --reflow --layout "$halves" --span 0 0
 # With --minimized, the windows minimized from this workspace are offered too, after the others,
 # and count as windows that could follow; one minimized from another workspace is not.
 parked() { jq -c --arg from "$2" '.workspace = { id: -98, name: "special:minimized" } | .tags += ["omarchy-minimized-from-" + $from]' <<<"$(win "$1" 300 300 500 400)"; }

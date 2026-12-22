@@ -890,8 +890,10 @@ tile_back() {
 # The window moved aside by a swap keeps out of focus, so a quick second keypress
 # can't act on it; it is floating and not fullscreen, so nothing below needs focus.
 # A settled window keeps whatever focus it came back with, unless a window went to the dock for it.
+focused=""
 if [[ -z ${OMASIZER_SWAPPING:-} && -z $alone && ( -z $settling || -n $refocus ) ]]; then
   hypr_dispatch "hl.dsp.focus({ window = \"$window\" })" focuswindow "$window"
+  focused=1
 fi
 
 # Named and "unset", so if the window has gone meanwhile no other window is toggled instead.
@@ -942,8 +944,13 @@ else
   hypr_dispatch "hl.dsp.window.move({ window = \"$window\", x = $x, y = $y })" movewindowpixel exact "$x" "$y,$window"
 fi
 # A window down a cascade goes over the ones above it, so their titles show and its own window does.
-# So does a window the user chose for a zone, over the windows still waiting to be chosen.
-(( level == 0 )) && [[ -z $alone ]] || hypr_dispatch "hl.dsp.window.alter_zorder({ mode = \"top\", window = \"$window\" })" alterzorder "top,$window"
+# So does a window the user chose for a zone, over the windows still waiting to be chosen, and the
+# window the menu, a key or the snap bar placed: a centered preset lands over whatever is there.
+# Focusing it doesn't raise it (the menu's right-click never reaches Hyprland, and with
+# follow_mouse the window often has the focus already), so it is raised here.
+if (( level > 0 )) || [[ -n $alone || -n $focused ]]; then
+  hypr_dispatch "hl.dsp.window.alter_zorder({ mode = \"top\", window = \"$window\" })" alterzorder "top,$window"
+fi
 
 # Note where the window was, unless it is still where OmaSizer last put it: then the
 # place noted before that stands. Where it is now is read back from Hyprland, which
