@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "কীবোর্ড",
   "settings.placedWindow": "যে উইন্ডো বসানো হচ্ছে",
   "settings.otherWindows": "অন্যান্য উইন্ডো",
-  "settings.snapBarTitle": "স্ন্যাপ বার"
+  "settings.snapBarTitle": "স্ন্যাপ বার",
+  "restoreWorkspace": "ওয়ার্কস্পেস পুনরুদ্ধার",
+  "settings.restoreWindow": "উইন্ডো",
+  "settings.restoreWorkspace": "ওয়ার্কস্পেস",
+  "settings.restoreBoth": "দুটোই",
+  "settings.restoreHint": "পুনরুদ্ধার উইন্ডোকে OmaSizer প্রথমবার সরানোর আগের জায়গায় ফিরিয়ে দেয়, টাইল করা থাকলে টাইলিংয়ের পুরোনো জায়গায়। “ওয়ার্কস্পেস” সেই ওয়ার্কস্পেসে OmaSizer যত উইন্ডো সরিয়েছে সবগুলো ফিরিয়ে দেয়। “দুটোই” বেছে নিলে মেনু দুটোই দেখায়, আর Shift + Backspace ওয়ার্কস্পেস পুনরুদ্ধার করে।"
 }

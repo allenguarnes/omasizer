@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Klaviatura",
   "settings.placedWindow": "Joylashtirilayotgan oyna",
   "settings.otherWindows": "Boshqa oynalar",
-  "settings.snapBarTitle": "Yopishtirish paneli"
+  "settings.snapBarTitle": "Yopishtirish paneli",
+  "restoreWorkspace": "Ish maydonini tiklash",
+  "settings.restoreWindow": "Oyna",
+  "settings.restoreWorkspace": "Ish maydoni",
+  "settings.restoreBoth": "Ikkalasi",
+  "settings.restoreHint": "Tiklash oynani OmaSizer uni birinchi marta surishidan oldingi joyiga qaytaradi, plitka qilib joylangan boʻlsa, plitkalar orasidagi eski joyiga. “Ish maydoni” OmaSizer oʻsha ish maydonida surgan har bir oynani qaytaradi. “Ikkalasi” tanlanganda menyu ikkalasini ham taklif qiladi, Shift + Backspace esa ish maydonini tiklaydi."
 }

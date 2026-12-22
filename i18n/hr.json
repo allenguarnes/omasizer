@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Tipkovnica",
   "settings.placedWindow": "Postavljeni prozor",
   "settings.otherWindows": "Ostali prozori",
-  "settings.snapBarTitle": "Traka za prianjanje"
+  "settings.snapBarTitle": "Traka za prianjanje",
+  "restoreWorkspace": "Vrati radni prostor",
+  "settings.restoreWindow": "Prozor",
+  "settings.restoreWorkspace": "Radni prostor",
+  "settings.restoreBoth": "Oboje",
+  "settings.restoreHint": "Vrati vraća prozor tamo gdje je bio prije nego što ga je OmaSizer prvi put pomaknuo, na njegovo staro mjesto u popločavanju ako je bio popločan. “Radni prostor” vraća svaki prozor koji je OmaSizer pomaknuo na tom radnom prostoru. Uz “Oboje” izbornik nudi oboje, a Shift + Backspace vraća radni prostor."
 }

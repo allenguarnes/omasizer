@@ -26,6 +26,7 @@ Column {
   property bool swap: true
   property bool reflow: false
   property string overflow: "stack"
+  property string restore: "window"
   property bool assist: false
   property bool assistCrowded: false
   property bool assistMinimized: false
@@ -106,7 +107,7 @@ Column {
 
   function trySave() {
     if (root.valid) root.saved({ presets: Presets.sanitize(root.draft), center: root.center, clamp: root.clamp,
-      titlebarClick: root.titlebarClick, borderClick: root.borderClick, swap: root.swap, reflow: root.reflow, overflow: root.overflow,
+      titlebarClick: root.titlebarClick, borderClick: root.borderClick, swap: root.swap, reflow: root.reflow, overflow: root.overflow, restore: root.restore,
       assist: root.assist, assistCrowded: root.assistCrowded, assistMinimized: root.assistMinimized,
       snapBar: root.snapBar, snapBarHover: root.snapBarHover, shortcut: root.shortcut, moveKeys: root.moveKeys, growKeys: root.growKeys, layouts: root.layouts,
       outerGap: Number(root.outerGap), innerGap: Number(root.innerGap) })
@@ -144,6 +145,7 @@ Column {
     root.swap = settings.swap
     root.reflow = settings.reflow
     root.overflow = settings.overflow
+    root.restore = settings.restore
     root.assist = settings.assist
     root.assistCrowded = settings.assistCrowded
     root.assistMinimized = settings.assistMinimized
@@ -729,6 +731,8 @@ Column {
             ButtonGroup {
               id: overflowChoice
               anchors.right: parent.right
+              // The kit's buttons can measure a pixel or two short; the tab's edge would cut that off.
+              anchors.rightMargin: Math.max(1, Style.space(2))
               options: [
                 { value: "stack", label: root.strings.t("settings.overflowStack") },
                 { value: "cascade", label: root.strings.t("settings.overflowCascade") },
@@ -741,6 +745,25 @@ Column {
 
           Hint { text: root.strings.t("settings.overflowHint") }
         }
+
+        SectionTitle {
+          topPadding: Style.space(14)
+          text: root.strings.t("restore")
+        }
+
+        // What Restore in the menu puts back, under the heading that names it: no label beside it,
+        // so the choice fits in every language.
+        ButtonGroup {
+          options: [
+            { value: "window", label: root.strings.t("settings.restoreWindow") },
+            { value: "workspace", label: root.strings.t("settings.restoreWorkspace") },
+            { value: "both", label: root.strings.t("settings.restoreBoth") }
+          ]
+          value: root.restore
+          onChanged: function(value) { root.restore = value }
+        }
+
+        Hint { text: root.strings.t("settings.restoreHint") }
       }
 
       // Mouse: the right-clicks that open the menu, and the snap bar at the top of the screen.

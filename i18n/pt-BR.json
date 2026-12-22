@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Teclado",
   "settings.placedWindow": "A janela posicionada",
   "settings.otherWindows": "As outras janelas",
-  "settings.snapBarTitle": "Barra de encaixe"
+  "settings.snapBarTitle": "Barra de encaixe",
+  "restoreWorkspace": "Restaurar espaço de trabalho",
+  "settings.restoreWindow": "Janela",
+  "settings.restoreWorkspace": "Espaço de trabalho",
+  "settings.restoreBoth": "Ambos",
+  "settings.restoreHint": "Restaurar devolve uma janela para onde estava antes de o OmaSizer movê-la pela primeira vez, ao seu lugar antigo no mosaico se estava em mosaico. “Espaço de trabalho” devolve todas as janelas que o OmaSizer moveu naquele espaço de trabalho. Com “Ambos”, o menu oferece os dois, e Shift + Backspace restaura o espaço de trabalho."
 }

@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Keyboard",
   "settings.placedWindow": "The window you place",
   "settings.otherWindows": "The other windows",
-  "settings.snapBarTitle": "Snap bar"
+  "settings.snapBarTitle": "Snap bar",
+  "restoreWorkspace": "Restore workspace",
+  "settings.restoreWindow": "Window",
+  "settings.restoreWorkspace": "Workspace",
+  "settings.restoreBoth": "Both",
+  "settings.restoreHint": "Restore puts a window back where it was before OmaSizer first moved it, in its old place in the tiling if it was tiled. “Workspace” puts back every window OmaSizer moved on that workspace. With “Both”, the menu offers each, and Shift + Backspace restores the workspace."
 }

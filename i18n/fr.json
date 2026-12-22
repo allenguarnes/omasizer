@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Clavier",
   "settings.placedWindow": "La fenêtre placée",
   "settings.otherWindows": "Les autres fenêtres",
-  "settings.snapBarTitle": "Barre d'ancrage"
+  "settings.snapBarTitle": "Barre d'ancrage",
+  "restoreWorkspace": "Restaurer l'espace de travail",
+  "settings.restoreWindow": "Fenêtre",
+  "settings.restoreWorkspace": "Espace de travail",
+  "settings.restoreBoth": "Les deux",
+  "settings.restoreHint": "Restaurer remet une fenêtre là où elle était avant qu'OmaSizer la déplace pour la première fois, à son ancienne place dans la mosaïque si elle y était. « Espace de travail » remet en place toutes les fenêtres qu'OmaSizer a déplacées sur cet espace de travail. Avec « Les deux », le menu propose les deux, et Shift + Backspace restaure l'espace de travail."
 }

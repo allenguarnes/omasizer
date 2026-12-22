@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Teclado",
   "settings.placedWindow": "La ventana colocada",
   "settings.otherWindows": "Las demás ventanas",
-  "settings.snapBarTitle": "Barra de acople"
+  "settings.snapBarTitle": "Barra de acople",
+  "restoreWorkspace": "Restaurar espacio de trabajo",
+  "settings.restoreWindow": "Ventana",
+  "settings.restoreWorkspace": "Espacio de trabajo",
+  "settings.restoreBoth": "Ambos",
+  "settings.restoreHint": "Restaurar devuelve una ventana a donde estaba antes de que OmaSizer la moviera por primera vez, a su lugar de antes en el mosaico si estaba en mosaico. “Espacio de trabajo” devuelve todas las ventanas que OmaSizer movió en ese espacio de trabajo. Con “Ambos”, el menú ofrece las dos opciones y Shift + Backspace restaura el espacio de trabajo."
 }

@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Tastatur",
   "settings.placedWindow": "Det plasserte vinduet",
   "settings.otherWindows": "De andre vinduene",
-  "settings.snapBarTitle": "Festelinje"
+  "settings.snapBarTitle": "Festelinje",
+  "restoreWorkspace": "Gjenopprett arbeidsområdet",
+  "settings.restoreWindow": "Vindu",
+  "settings.restoreWorkspace": "Arbeidsområde",
+  "settings.restoreBoth": "Begge",
+  "settings.restoreHint": "Gjenopprett setter et vindu tilbake der det var før OmaSizer flyttet det første gang, på sin gamle plass i flisene hvis det lå der. «Arbeidsområde» setter tilbake hvert vindu OmaSizer har flyttet på det arbeidsområdet. Med «Begge» tilbyr menyen begge deler, og Shift + Backspace gjenoppretter arbeidsområdet."
 }

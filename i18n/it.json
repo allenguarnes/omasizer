@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Tastiera",
   "settings.placedWindow": "La finestra posizionata",
   "settings.otherWindows": "Le altre finestre",
-  "settings.snapBarTitle": "Barra di aggancio"
+  "settings.snapBarTitle": "Barra di aggancio",
+  "restoreWorkspace": "Ripristina workspace",
+  "settings.restoreWindow": "Finestra",
+  "settings.restoreWorkspace": "Workspace",
+  "settings.restoreBoth": "Entrambi",
+  "settings.restoreHint": "Ripristina riporta una finestra dov'era prima che OmaSizer la spostasse la prima volta, al suo vecchio posto nella disposizione a tasselli se era affiancata. «Workspace» riporta indietro ogni finestra che OmaSizer ha spostato in quel workspace. Con «Entrambi» il menu offre entrambe le cose, e Shift + Backspace ripristina il workspace."
 }

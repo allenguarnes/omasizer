@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "لوحة المفاتيح",
   "settings.placedWindow": "النافذة التي توضع",
   "settings.otherWindows": "النوافذ الأخرى",
-  "settings.snapBarTitle": "شريط الالتقاط"
+  "settings.snapBarTitle": "شريط الالتقاط",
+  "restoreWorkspace": "استعادة مساحة العمل",
+  "settings.restoreWindow": "النافذة",
+  "settings.restoreWorkspace": "مساحة العمل",
+  "settings.restoreBoth": "كلاهما",
+  "settings.restoreHint": "تعيد الاستعادة النافذة إلى حيث كانت قبل أن ينقلها OmaSizer أول مرة، وإلى مكانها السابق بين النوافذ المتجانبة إن كانت متجانبة. يعيد «مساحة العمل» كل نافذة نقلها OmaSizer في مساحة العمل تلك. ومع «كلاهما» تعرض القائمة الأمرين، ويستعيد Shift + Backspace مساحة العمل."
 }

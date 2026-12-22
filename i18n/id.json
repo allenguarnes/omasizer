@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Papan Ketik",
   "settings.placedWindow": "Jendela yang ditempatkan",
   "settings.otherWindows": "Jendela lain",
-  "settings.snapBarTitle": "Bilah snap"
+  "settings.snapBarTitle": "Bilah snap",
+  "restoreWorkspace": "Pulihkan ruang kerja",
+  "settings.restoreWindow": "Jendela",
+  "settings.restoreWorkspace": "Ruang kerja",
+  "settings.restoreBoth": "Keduanya",
+  "settings.restoreHint": "Pulihkan mengembalikan jendela ke tempatnya sebelum OmaSizer pertama kali memindahkannya, ke tempat lamanya di tata ubin jika jendela itu diubin. “Ruang kerja” mengembalikan setiap jendela yang dipindahkan OmaSizer di ruang kerja itu. Dengan “Keduanya”, menu menawarkan keduanya, dan Shift + Backspace memulihkan ruang kerja."
 }

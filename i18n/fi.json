@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Näppäimistö",
   "settings.placedWindow": "Sijoitettava ikkuna",
   "settings.otherWindows": "Muut ikkunat",
-  "settings.snapBarTitle": "Kiinnityspalkki"
+  "settings.snapBarTitle": "Kiinnityspalkki",
+  "restoreWorkspace": "Palauta työtila",
+  "settings.restoreWindow": "Ikkuna",
+  "settings.restoreWorkspace": "Työtila",
+  "settings.restoreBoth": "Molemmat",
+  "settings.restoreHint": "Palauta vie ikkunan takaisin sinne, missä se oli ennen kuin OmaSizer siirsi sitä ensimmäisen kerran, ja laatoitetun ikkunan sen vanhalle paikalle laatoituksessa. ”Työtila” palauttaa kaikki ikkunat, joita OmaSizer siirsi siinä työtilassa. Valinnalla ”Molemmat” valikko tarjoaa kumpaakin, ja Shift + Backspace palauttaa työtilan."
 }

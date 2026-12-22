@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "키보드",
   "settings.placedWindow": "배치하는 창",
   "settings.otherWindows": "다른 창",
-  "settings.snapBarTitle": "스냅 바"
+  "settings.snapBarTitle": "스냅 바",
+  "restoreWorkspace": "워크스페이스 복원",
+  "settings.restoreWindow": "창",
+  "settings.restoreWorkspace": "워크스페이스",
+  "settings.restoreBoth": "둘 다",
+  "settings.restoreHint": "복원은 OmaSizer가 처음 옮기기 전의 자리로 창을 되돌리며, 타일 배치였다면 타일 안의 원래 자리로 되돌립니다. “워크스페이스”는 그 워크스페이스에서 OmaSizer가 옮긴 모든 창을 되돌립니다. “둘 다”에서는 메뉴에 둘 다 나타나며, Shift + Backspace는 워크스페이스를 복원합니다."
 }

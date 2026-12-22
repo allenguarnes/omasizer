@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Tastatur",
   "settings.placedWindow": "Det placerede vindue",
   "settings.otherWindows": "De andre vinduer",
-  "settings.snapBarTitle": "Snap-bjælke"
+  "settings.snapBarTitle": "Snap-bjælke",
+  "restoreWorkspace": "Gendan arbejdsområde",
+  "settings.restoreWindow": "Vindue",
+  "settings.restoreWorkspace": "Arbejdsområde",
+  "settings.restoreBoth": "Begge",
+  "settings.restoreHint": "Gendan sætter et vindue tilbage, hvor det var, før OmaSizer flyttede det første gang, og på sin gamle plads i fliserne, hvis det lå der. »Arbejdsområde« sætter alle vinduer, OmaSizer har flyttet på det arbejdsområde, tilbage. Med »Begge« tilbyder menuen begge dele, og Shift + Backspace gendanner arbejdsområdet."
 }

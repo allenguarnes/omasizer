@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Klávesnica",
   "settings.placedWindow": "Umiestňované okno",
   "settings.otherWindows": "Ostatné okná",
-  "settings.snapBarTitle": "Lišta prichytenia"
+  "settings.snapBarTitle": "Lišta prichytenia",
+  "restoreWorkspace": "Obnoviť pracovný priestor",
+  "settings.restoreWindow": "Okno",
+  "settings.restoreWorkspace": "Pracovný priestor",
+  "settings.restoreBoth": "Oboje",
+  "settings.restoreHint": "Obnoviť vráti okno tam, kde bolo, kým ho OmaSizer prvýkrát nepresunul, a ak bolo v dlaždiciach, na jeho pôvodné miesto medzi nimi. „Pracovný priestor“ vráti každé okno, ktoré OmaSizer na tom pracovnom priestore presunul. S voľbou „Oboje“ ponúkne menu oboje a Shift + Backspace obnoví pracovný priestor."
 }

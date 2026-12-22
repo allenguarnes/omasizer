@@ -42,6 +42,8 @@ Item {
   // The window Restore acts on, and where it was before OmaSizer moved it, or null.
   property string restoreAddress: ""
   property var restorePlace: null
+  // How many windows on that window's workspace OmaSizer moved and noted, for Restore workspace.
+  property int restoreCount: 0
 
   // Choosing which windows go where, as bin/omasizer offered it: { monitor, window, free,
   // zones, windows }, null until it answers. The layout and span the window was placed in,
@@ -70,12 +72,19 @@ Item {
         items.push({ layout: l, zone: z, rect: layouts[l].zones[z] })
     return items
   }
-  // The selection runs through the zones, then the presets, then Restore when there is
-  // something to restore, then Settings….
+  // The selection runs through the zones, then the presets, then Restore and Restore workspace
+  // when there is something to restore and the settings offer them, then Settings….
   readonly property int zoneStart: 0
   readonly property int presetStart: root.zoneItems.length
-  readonly property int restoreIndex: root.restorePlace ? root.presetStart + root.settings.presets.length : -1
-  readonly property int settingsIndex: root.presetStart + root.settings.presets.length + (root.restorePlace ? 1 : 0)
+  readonly property bool restoreShown: root.restorePlace !== null && root.settings.restore !== "workspace"
+  // With both offered, the workspace row shows only when it would put back more than this window.
+  readonly property bool restoreWorkspaceShown: root.settings.restore === "workspace" ? root.restoreCount > 0
+    : root.settings.restore === "both" && root.restoreCount > (root.restorePlace ? 1 : 0)
+  readonly property int restoreIndex: root.restoreShown ? root.presetStart + root.settings.presets.length : -1
+  readonly property int restoreWorkspaceIndex: root.restoreWorkspaceShown
+    ? root.presetStart + root.settings.presets.length + (root.restoreShown ? 1 : 0) : -1
+  readonly property int settingsIndex: root.presetStart + root.settings.presets.length
+    + (root.restoreShown ? 1 : 0) + (root.restoreWorkspaceShown ? 1 : 0)
   readonly property int rowCount: root.settingsIndex + 1
   readonly property var selectedZone: root.selectedIndex < root.presetStart ? root.zoneItems[root.selectedIndex - root.zoneStart] : null
   // The span the selection makes with the anchor: both ends in one layout, or null.
@@ -144,6 +153,7 @@ Item {
       root.windowHeight = 0
       root.restoreAddress = ""
       root.restorePlace = null
+      root.restoreCount = 0
       root.selectedIndex = 0
       root.spanAnchor = -1
       hoverGate.reset()
@@ -181,10 +191,13 @@ Item {
     if (active && active.indexOf("0x") !== 0) active = "0x" + active
     root.restoreAddress = root.address || (/^0x[0-9a-f]+$/.test(active) ? active : "")
     root.restorePlace = null
+    root.restoreCount = 0
     if (root.restoreAddress) {
       placesFile.reload()
       try {
-        var place = (JSON.parse(placesFile.text() || "{}") || {})[root.restoreAddress]
+        var notes = JSON.parse(placesFile.text() || "{}") || {}
+        root.restoreCount = root.countRestorable(notes, root.restoreAddress)
+        var place = notes[root.restoreAddress]
         // The same checks bin/omasizer makes, so Restore never shows for a note it would refuse.
         if (place && Array.isArray(place.box) && place.box.length === 4
             && place.box.every(function(n) { return typeof n === "number" })
@@ -228,6 +241,8 @@ Item {
     // to this zone; a zone alone spans just itself.
     if (index === root.restoreIndex) {
       command = command.concat(["--restore", root.restoreAddress])
+    } else if (index === root.restoreWorkspaceIndex) {
+      command = command.concat(["--restore-workspace", root.restoreAddress])
     } else if (item) {
       var first = span && index === root.selectedIndex && span.layout === item.layout ? span.first : item.zone
       var zones = root.settings.layouts[item.layout].zones
@@ -239,7 +254,7 @@ Item {
       }
     } else if (preset) command = command.concat([String(preset.width), String(preset.height)])
     else return
-    if (root.address && index !== root.restoreIndex) command.push(root.address)
+    if (root.address && index !== root.restoreIndex && index !== root.restoreWorkspaceIndex) command.push(root.address)
     root.dismiss()
     // Detached, so it outlives the overlay; bin/omasizer runs one at a time and caps each run at 5 s.
     Quickshell.execDetached(command)
@@ -345,6 +360,30 @@ Item {
   function assistMove(delta) {
     var count = root.assistWindows.length
     if (count) root.assistPick = (root.assistPick + delta + count) % count
+  }
+
+  // Backspace restores the window, Shift + Backspace the workspace when the menu offers both;
+  // with one of them, Backspace is that one.
+  function backspaceIndex(shift) {
+    if (root.restoreIndex >= 0 && root.restoreWorkspaceIndex >= 0) return shift ? root.restoreWorkspaceIndex : root.restoreIndex
+    return root.restoreIndex >= 0 ? root.restoreIndex : root.restoreWorkspaceIndex
+  }
+
+  // The windows on the same workspace as this one that have a note of where they were.
+  // bin/omasizer checks each note's stableId when it restores them.
+  function countRestorable(notes, address) {
+    var key = function(a) { return String(a || "").replace(/^0x/i, "").toLowerCase() }
+    var list = Hyprland.toplevels ? Hyprland.toplevels.values : []
+    var workspace = null
+    for (var i = 0; i < list.length; i++)
+      if (list[i] && key(list[i].address) === key(address)) workspace = list[i].workspace
+    if (!workspace || typeof notes !== "object") return 0
+    var count = 0
+    for (var j = 0; j < list.length; j++) {
+      var note = list[j] && list[j].workspace === workspace ? notes["0x" + key(list[j].address)] : null
+      if (note && typeof note === "object" && Array.isArray(note.box) && typeof note.stableId === "string") count++
+    }
+    return count
   }
 
   // A live preview needs the window's Wayland handle; Hyprland's addresses may come without 0x.
@@ -483,7 +522,7 @@ Item {
           if (event.key === Qt.Key_Escape) root.dismiss()
           else if (back) shift ? root.extend(-1) : root.move(-1)
           else if (forward) shift ? root.extend(1) : root.move(1)
-          else if (event.key === Qt.Key_Backspace && root.restoreIndex >= 0) root.activate(root.restoreIndex)
+          else if (event.key === Qt.Key_Backspace && root.backspaceIndex(shift) >= 0) root.activate(root.backspaceIndex(shift))
           else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.activate(root.selectedIndex)
           else if (event.key === Qt.Key_S) root.openSettings()
           else if (digit >= 0 && digit <= 8 && digit < root.settings.presets.length) root.activate(root.presetStart + digit)
@@ -697,6 +736,15 @@ Item {
           label: strings.t("restore")
           detail: root.restorePlace && root.restorePlace.floating !== false
             ? Math.round(root.restorePlace.box[2]) + " × " + Math.round(root.restorePlace.box[3]) : ""
+        }
+
+        // Shown when OmaSizer has moved windows on this workspace and the settings offer it.
+        Row_ {
+          visible: root.restoreWorkspaceIndex >= 0
+          rowIndex: root.restoreWorkspaceIndex
+          key: root.restoreIndex >= 0 ? "⇧⌫" : "⌫"
+          icon: Icons.restore
+          label: strings.t("restoreWorkspace")
         }
 
         Row_ {

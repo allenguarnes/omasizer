@@ -12,6 +12,8 @@ cat >"$tmp/hyprctl" <<'STUB'
 case "$1 $2" in
 "activewindow -j") echo '{"address":"0xabc","stableId":"'"${SID:-18000012}"'","floating":true,"fullscreen":'"${FS:-0}"',"monitor":0,"workspace":{"id":1},"at":['"${AT:-300,200}"'],"size":['"${SIZE:-800,600}"'],"tags":["omarchy-floating-workspace","terminal*"]}' ;;
 "clients -j") [[ -n ${CLIENTS:-} ]] && echo "$CLIENTS" || echo '[{"address":"0xdef","stableId":"18000020","floating":false,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":[5,5],"size":[800,600],"tags":[]}]' ;;
+"workspaces -j") echo "${WORKSPACES:-[]}" ;;
+"getoption scrolling:direction") echo '{"str":"right"}' ;;
 "monitors -j") echo '[{"id":0,"x":0,"y":0,"width":3200,"height":2000,"scale":1.6666666,"transform":0,"reserved":[0,26,0,0]}]' ;;
 "getoption general:gaps_out") echo '{"css":"10 10 10 10"}' ;;
 "getoption general:gaps_in") echo '{"css":"5 5 5 5"}' ;;
@@ -498,6 +500,43 @@ AT=12,68 SIZE=941,538 expect "${quarter}967, y = 68 })" --move right "$spec"
 # A tiled window goes back into the tiling.
 expect $'hl.dsp.window.float({ action = "enable" })\nhl.dsp.window.resize({ x = 941, y = 1150 })\nhl.dsp.window.move({ x = 12, y = 38 })' --zone 0 0 0.5 1 0xdef
 expect $'hl.dsp.window.float({ action = "disable" })' --restore 0xdef
+
+# On the scrolling layout, a tiled window's note keeps the columns, its column, its place in it
+# and the column's width as colresize takes it: (600 + 2 * 5 + 2 * 2) / (1920 - 2 * 10).
+tiled() { echo '{"address":"'"$1"'","stableId":"'"$2"'","floating":false,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":['"$3"'],"size":['"$4"'],"tags":[]}'; }
+export WORKSPACES='[{"id":1,"tiledLayout":"scrolling"}]'
+columns="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x111 18000021 631,38 600,560),$(tiled 0x222 18000022 631,608 600,560)]"
+rm -f "$tmp/omasizer-restore.json"
+CLIENTS=$columns run --zone 0 0 0.5 1 0xdef >/dev/null
+CLIENTS=$columns run --zone 0.5 0 0.5 1 0x222 >/dev/null
+[[ $(jq -c '."0xdef".tiled' "$tmp/omasizer-restore.json") == '{"layout":"scrolling","workspace":1,"columns":[[{"address":"0xdef","stableId":"18000020"}],[{"address":"0x111","stableId":"18000021"},{"address":"0x222","stableId":"18000022"}]],"column":0,"row":0,"width":0.323}' ]] \
+  || { echo "scrolling note: $(jq -c '."0xdef"' "$tmp/omasizer-restore.json")" >&2; exit 1; }
+[[ $(jq -c '."0x222".tiled | [.column, .row]' "$tmp/omasizer-restore.json") == '[1,1]' ]] || { echo "shared column note: $(jq -c '."0x222"' "$tmp/omasizer-restore.json")" >&2; exit 1; }
+layout_log() { : >"$LOG"; "$root/bin/omasizer" "$@"; { grep -E 'float|layout|swap' "$LOG" || true; } | sed -E 's/window = "address:0x[a-f0-9]+"(, )?//'; }
+# Back in the tiling it lands after the focused column; here last. It goes left of the column that
+# was on its right, and takes its width back.
+got=$(CLIENTS="[$(tiled 0x111 18000021 17,38 600,560),$(tiled 0x222 18000022 17,608 600,560),$(tiled 0xdef 18000020 631,38 600,1150)]" layout_log --restore 0xdef)
+[[ $got == $'hl.dsp.window.float({ action = "disable" })\nhl.dsp.layout("swapcol l")\nhl.dsp.layout("colresize 0.323")' ]] || { echo "scrolling restore: $got" >&2; exit 1; }
+# A window that shared a column goes beside it, into it at the bottom, and keeps the column's width.
+got=$(CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x111 18000021 631,38 600,1150),$(tiled 0x222 18000022 1245,38 600,1150)]" layout_log --restore 0x222)
+[[ $got == $'hl.dsp.window.float({ action = "disable" })\nhl.dsp.layout("swapcol l")\nhl.dsp.layout("consume_or_expel next")' ]] || { echo "shared column restore: $got" >&2; exit 1; }
+# Above a window that stayed in the column, it moves up past it.
+echo '{"0x111":{"box":[631,38,600,560],"floating":false,"fullscreen":0,"stableId":"18000021","seq":1,"tiled":{"layout":"scrolling","workspace":1,"columns":[[{"address":"0xdef","stableId":"18000020"}],[{"address":"0x111","stableId":"18000021"},{"address":"0x222","stableId":"18000022"}]],"column":1,"row":0,"width":0.323}}}' >"$tmp/omasizer-restore.json"
+got=$(CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x222 18000022 631,38 600,1150),$(tiled 0x111 18000021 1245,38 600,1150)]" layout_log --restore 0x111)
+[[ $got == $'hl.dsp.window.float({ action = "disable" })\nhl.dsp.layout("swapcol l")\nhl.dsp.layout("consume_or_expel next")\nhl.dsp.window.swap({ direction = "u" })' ]] || { echo "row restore: $got" >&2; exit 1; }
+# On another layout now, it is only tiled.
+got=$(WORKSPACES='[{"id":1,"tiledLayout":"dwindle"}]' CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x222 18000022 631,38 600,1150),$(tiled 0x111 18000021 1245,38 600,1150)]" layout_log --restore 0x111)
+[[ $got == '' ]] || { echo "layout changed restore: $got" >&2; exit 1; }
+# Dwindle: the window that grew into its place is split again on that side, with its old share.
+echo '{"0x111":{"box":[631,38,400,1150],"floating":false,"fullscreen":0,"stableId":"18000021","seq":1,"tiled":{"layout":"dwindle","workspace":1,"box":[631,38,400,1150],"others":[{"address":"0xdef","stableId":"18000020","box":[17,38,600,1150]},{"address":"0x222","stableId":"18000022","box":[1045,38,860,1150]}]}}}' >"$tmp/omasizer-restore.json"
+got=$(WORKSPACES='[{"id":1,"tiledLayout":"dwindle"}]' CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x222 18000022 631,38 1274,1150),$(tiled 0x111 18000021 631,38 400,1150)]" layout_log --restore 0x111)
+[[ $got == $'hl.dsp.layout("preselect l")\nhl.dsp.window.float({ action = "disable" })\nhl.dsp.layout("splitratio 0.639 exact")' ]] || { echo "dwindle restore: $got" >&2; exit 1; }
+# A whole workspace goes back the last window first, each as its own restore.
+echo '{"0xdef":{"box":[1,2,300,200],"floating":true,"fullscreen":0,"stableId":"18000020","seq":100},"0x222":{"box":[5,6,300,200],"floating":true,"fullscreen":0,"stableId":"18000022","seq":200},"0x111":{"box":[9,9,300,200],"floating":true,"fullscreen":0,"stableId":"18000099","seq":300}}' >"$tmp/omasizer-restore.json"
+: >"$LOG"; CLIENTS=$columns "$root/bin/omasizer" --restore-workspace 0xdef
+got=$(grep -oE 'resize\(\{ window = "address:0x[0-9a-f]+"' "$LOG" | grep -oE '0x[0-9a-f]+' | tr '\n' ' ')
+[[ $got == '0x222 0xdef ' ]] || { echo "workspace restore order: $got" >&2; exit 1; }
+unset WORKSPACES
 rm -f "$tmp/omasizer-restore.json"
 
 # A closed window's notes go from both files. The address comes as Hyprland's event gives it,

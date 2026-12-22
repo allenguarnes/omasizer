@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Kibodi",
   "settings.placedWindow": "Dirisha linalowekwa",
   "settings.otherWindows": "Madirisha mengine",
-  "settings.snapBarTitle": "Upau wa kupachika"
+  "settings.snapBarTitle": "Upau wa kupachika",
+  "restoreWorkspace": "Rejesha eneo la kazi",
+  "settings.restoreWindow": "Dirisha",
+  "settings.restoreWorkspace": "Eneo la kazi",
+  "settings.restoreBoth": "Zote mbili",
+  "settings.restoreHint": "Rejesha hurudisha dirisha mahali lilipokuwa kabla OmaSizer haijalisogeza mara ya kwanza, mahali pake pa zamani katika vigae kama lilikuwa limepangwa kwa vigae. “Eneo la kazi” hurudisha kila dirisha ambalo OmaSizer ilisogeza katika eneo hilo la kazi. Kwa “Zote mbili”, menyu hutoa yote mawili, na Shift + Backspace hurejesha eneo la kazi."
 }

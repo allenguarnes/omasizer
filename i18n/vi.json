@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Bàn phím",
   "settings.placedWindow": "Cửa sổ được đặt",
   "settings.otherWindows": "Các cửa sổ khác",
-  "settings.snapBarTitle": "Thanh bám"
+  "settings.snapBarTitle": "Thanh bám",
+  "restoreWorkspace": "Khôi phục không gian làm việc",
+  "settings.restoreWindow": "Cửa sổ",
+  "settings.restoreWorkspace": "Không gian làm việc",
+  "settings.restoreBoth": "Cả hai",
+  "settings.restoreHint": "Khôi phục đưa cửa sổ về chỗ cũ trước khi OmaSizer di chuyển nó lần đầu, về đúng vị trí cũ trong bố cục lát gạch nếu nó được lát. “Không gian làm việc” đưa mọi cửa sổ mà OmaSizer đã di chuyển trên không gian làm việc đó về chỗ cũ. Với “Cả hai”, menu có cả hai, và Shift + Backspace khôi phục không gian làm việc."
 }

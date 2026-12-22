@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Клавіатура",
   "settings.placedWindow": "Розміщуване вікно",
   "settings.otherWindows": "Інші вікна",
-  "settings.snapBarTitle": "Панель прилипання"
+  "settings.snapBarTitle": "Панель прилипання",
+  "restoreWorkspace": "Відновити робочий простір",
+  "settings.restoreWindow": "Вікно",
+  "settings.restoreWorkspace": "Робочий простір",
+  "settings.restoreBoth": "Обидва",
+  "settings.restoreHint": "Відновлення повертає вікно туди, де воно було до першого переміщення OmaSizer, а якщо воно було в мозаїці — на колишнє місце в ній. «Робочий простір» повертає всі вікна, які OmaSizer перемістив на цьому робочому просторі. За «Обидва» меню пропонує обидва варіанти, а Shift + Backspace відновлює робочий простір."
 }

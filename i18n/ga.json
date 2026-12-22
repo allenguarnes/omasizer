@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Méarchlár",
   "settings.placedWindow": "An fhuinneog a chuirtear",
   "settings.otherWindows": "Na fuinneoga eile",
-  "settings.snapBarTitle": "Barra snap"
+  "settings.snapBarTitle": "Barra snap",
+  "restoreWorkspace": "Athchóirigh an spás oibre",
+  "settings.restoreWindow": "Fuinneog",
+  "settings.restoreWorkspace": "Spás oibre",
+  "settings.restoreBoth": "An dá cheann",
+  "settings.restoreHint": "Cuireann Athchóirigh fuinneog ar ais san áit a raibh sí sular bhog OmaSizer í den chéad uair, ina seanáit sna tíleanna má bhí sí tílithe. Cuireann “Spás oibre” ar ais gach fuinneog a bhog OmaSizer ar an spás oibre sin. Le “An dá cheann”, tairgeann an roghchlár an dá cheann, agus athchóiríonn Shift + Backspace an spás oibre."
 }

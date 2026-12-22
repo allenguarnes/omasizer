@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "คีย์บอร์ด",
   "settings.placedWindow": "หน้าต่างที่วาง",
   "settings.otherWindows": "หน้าต่างอื่น",
-  "settings.snapBarTitle": "แถบสแนป"
+  "settings.snapBarTitle": "แถบสแนป",
+  "restoreWorkspace": "คืนค่าพื้นที่ทำงาน",
+  "settings.restoreWindow": "หน้าต่าง",
+  "settings.restoreWorkspace": "พื้นที่ทำงาน",
+  "settings.restoreBoth": "ทั้งสองอย่าง",
+  "settings.restoreHint": "คืนค่าจะนำหน้าต่างกลับไปที่เดิมก่อนที่ OmaSizer จะย้ายมันครั้งแรก และกลับไปตำแหน่งเดิมในการเรียงแบบไทล์ถ้าเคยเรียงแบบไทล์ “พื้นที่ทำงาน” จะนำทุกหน้าต่างที่ OmaSizer ย้ายในพื้นที่ทำงานนั้นกลับที่เดิม เมื่อเลือก “ทั้งสองอย่าง” เมนูจะมีให้ทั้งสองอย่าง และ Shift + Backspace จะคืนค่าพื้นที่ทำงาน"
 }

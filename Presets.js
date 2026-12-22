@@ -1,6 +1,6 @@
 // OmaSizer's settings live in its entry in ~/.config/omarchy/shell.json:
 // { "id": "omasizer", "presets": [{ label, width, height }], "center": true, "clamp": true,
-//   "titlebarClick": true, "borderClick": true, "swap": true, "reflow": false, "overflow": "stack",
+//   "titlebarClick": true, "borderClick": true, "swap": true, "reflow": false, "overflow": "stack", "restore": "window",
 //   "assist": false, "assistCrowded": false, "assistMinimized": false, "snapBar": false, "snapBarHover": true,
 //   "layouts": [{ name, zones: [[x, y, width, height], ...], starred }],
 //   "outerGap": 10, "innerGap": 10, "shortcut": "SUPER + ALT + Z", "moveKeys": "SUPER + CTRL + ALT",
@@ -54,6 +54,8 @@ var CYCLE_DESCRIPTION = "OmaSizer: cycle windows in a zone"
 // What happens to a window a layout has no zone left for: it stacks in the nearest zone,
 // cascades down it with every title showing, or goes to the dock.
 var OVERFLOW = ["stack", "cascade", "minimize"]
+// What Restore in the menu puts back: the window, every window OmaSizer moved on its workspace, or either.
+var RESTORE = ["window", "workspace", "both"]
 // Page Up and Page Down, with the move modifiers, cycle the windows sharing a zone. Hyprland
 // reports a key by the name it was bound with, so either name can be in use.
 var CYCLE_KEYS = [["PRIOR", "PAGE_UP"], ["NEXT", "PAGE_DOWN"]]
@@ -342,6 +344,7 @@ function fromShellConfig(text) {
     // Off unless turned on: placing a window from a layout moves no other window.
     reflow: entry.reflow === true,
     overflow: OVERFLOW.indexOf(entry.overflow) >= 0 ? entry.overflow : "stack",
+    restore: RESTORE.indexOf(entry.restore) >= 0 ? entry.restore : "window",
     // Off unless turned on: picking a layout from the menu asks which windows go where,
     // always, or only when there are more windows than zones to fill.
     assist: entry.assist === true,

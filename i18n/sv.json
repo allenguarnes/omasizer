@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Tangentbord",
   "settings.placedWindow": "Det placerade fönstret",
   "settings.otherWindows": "De andra fönstren",
-  "settings.snapBarTitle": "Fästfält"
+  "settings.snapBarTitle": "Fästfält",
+  "restoreWorkspace": "Återställ arbetsytan",
+  "settings.restoreWindow": "Fönster",
+  "settings.restoreWorkspace": "Arbetsyta",
+  "settings.restoreBoth": "Båda",
+  "settings.restoreHint": "Återställ flyttar tillbaka ett fönster dit det var innan OmaSizer flyttade det första gången, till sin gamla plats bland plattorna om det låg där. ”Arbetsyta” flyttar tillbaka varje fönster som OmaSizer har flyttat på den arbetsytan. Med ”Båda” erbjuder menyn båda, och Shift + Backspace återställer arbetsytan."
 }

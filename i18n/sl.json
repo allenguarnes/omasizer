@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Tipkovnica",
   "settings.placedWindow": "Postavljeno okno",
   "settings.otherWindows": "Ostala okna",
-  "settings.snapBarTitle": "Vrstica za pripenjanje"
+  "settings.snapBarTitle": "Vrstica za pripenjanje",
+  "restoreWorkspace": "Obnovi delovni prostor",
+  "settings.restoreWindow": "Okno",
+  "settings.restoreWorkspace": "Delovni prostor",
+  "settings.restoreBoth": "Oboje",
+  "settings.restoreHint": "Obnovi vrne okno tja, kjer je bilo, preden ga je OmaSizer prvič premaknil, in tlakovano okno na njegovo staro mesto med ploščicami. „Delovni prostor“ vrne vsako okno, ki ga je OmaSizer premaknil na tem delovnem prostoru. Z „Oboje“ meni ponudi oboje, Shift + Backspace pa obnovi delovni prostor."
 }

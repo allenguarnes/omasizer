@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Keyboard",
   "settings.placedWindow": "Ang window na inilalagay",
   "settings.otherWindows": "Ang ibang window",
-  "settings.snapBarTitle": "Snap bar"
+  "settings.snapBarTitle": "Snap bar",
+  "restoreWorkspace": "Ibalik ang workspace",
+  "settings.restoreWindow": "Window",
+  "settings.restoreWorkspace": "Workspace",
+  "settings.restoreBoth": "Pareho",
+  "settings.restoreHint": "Ibinabalik ng Ibalik ang window sa puwesto nito bago ito unang inilipat ng OmaSizer, sa dati nitong lugar sa tiling kung naka-tile ito. Ibinabalik ng “Workspace” ang bawat window na inilipat ng OmaSizer sa workspace na iyon. Sa “Pareho”, inaalok ng menu ang dalawa, at ibinabalik ng Shift + Backspace ang workspace."
 }

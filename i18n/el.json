@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Πληκτρολόγιο",
   "settings.placedWindow": "Το παράθυρο που τοποθετείται",
   "settings.otherWindows": "Τα άλλα παράθυρα",
-  "settings.snapBarTitle": "Γραμμή προσκόλλησης"
+  "settings.snapBarTitle": "Γραμμή προσκόλλησης",
+  "restoreWorkspace": "Επαναφορά χώρου εργασίας",
+  "settings.restoreWindow": "Παράθυρο",
+  "settings.restoreWorkspace": "Χώρος εργασίας",
+  "settings.restoreBoth": "Και τα δύο",
+  "settings.restoreHint": "Η επαναφορά επιστρέφει ένα παράθυρο εκεί όπου ήταν πριν το μετακινήσει πρώτη φορά το OmaSizer, και στην παλιά του θέση στην παράθεση αν ήταν σε παράθεση. Το «Χώρος εργασίας» επιστρέφει κάθε παράθυρο που μετακίνησε το OmaSizer σε εκείνον τον χώρο εργασίας. Με το «Και τα δύο» το μενού προσφέρει και τα δύο, και το Shift + Backspace επαναφέρει τον χώρο εργασίας."
 }

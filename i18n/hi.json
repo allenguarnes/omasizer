@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "कीबोर्ड",
   "settings.placedWindow": "रखी जाने वाली विंडो",
   "settings.otherWindows": "अन्य विंडो",
-  "settings.snapBarTitle": "स्नैप बार"
+  "settings.snapBarTitle": "स्नैप बार",
+  "restoreWorkspace": "कार्यस्थान पुनर्स्थापित करें",
+  "settings.restoreWindow": "विंडो",
+  "settings.restoreWorkspace": "कार्यस्थान",
+  "settings.restoreBoth": "दोनों",
+  "settings.restoreHint": "पुनर्स्थापित करना विंडो को वहीं लौटाता है जहाँ वह OmaSizer के पहली बार खिसकाने से पहले थी, और टाइल की गई हो तो टाइलिंग में उसकी पुरानी जगह पर। “कार्यस्थान” उस कार्यस्थान पर OmaSizer द्वारा खिसकाई गई हर विंडो लौटाता है। “दोनों” के साथ मेनू दोनों देता है, और Shift + Backspace कार्यस्थान पुनर्स्थापित करता है।"
 }

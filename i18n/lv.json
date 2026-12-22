@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Tastatūra",
   "settings.placedWindow": "Novietotais logs",
   "settings.otherWindows": "Pārējie logi",
-  "settings.snapBarTitle": "Piesaistes josla"
+  "settings.snapBarTitle": "Piesaistes josla",
+  "restoreWorkspace": "Atjaunot darbvietu",
+  "settings.restoreWindow": "Logs",
+  "settings.restoreWorkspace": "Darbvieta",
+  "settings.restoreBoth": "Abi",
+  "settings.restoreHint": "Atjaunot novieto logu atpakaļ tur, kur tas bija, pirms OmaSizer to pirmo reizi pārvietoja, un flīzētu logu atpakaļ tā vecajā vietā starp flīzēm. „Darbvieta” atjauno katru logu, ko OmaSizer pārvietoja šajā darbvietā. Ar „Abi” izvēlne piedāvā abus, un Shift + Backspace atjauno darbvietu."
 }

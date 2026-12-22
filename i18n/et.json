@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Klaviatuur",
   "settings.placedWindow": "Paigutatav aken",
   "settings.otherWindows": "Teised aknad",
-  "settings.snapBarTitle": "Kinnitusriba"
+  "settings.snapBarTitle": "Kinnitusriba",
+  "restoreWorkspace": "Taasta tööala",
+  "settings.restoreWindow": "Aken",
+  "settings.restoreWorkspace": "Tööala",
+  "settings.restoreBoth": "Mõlemad",
+  "settings.restoreHint": "Taasta paneb akna tagasi sinna, kus see oli enne, kui OmaSizer seda esimest korda liigutas, ja paanides olnud akna tema vanale kohale paanide vahel. „Tööala“ paneb tagasi kõik aknad, mida OmaSizer selles tööalas liigutas. Valikuga „Mõlemad“ pakub menüü mõlemat ja Shift + Backspace taastab tööala."
 }

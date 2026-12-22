@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Papan Kekunci",
   "settings.placedWindow": "Tetingkap yang diletakkan",
   "settings.otherWindows": "Tetingkap lain",
-  "settings.snapBarTitle": "Bar snap"
+  "settings.snapBarTitle": "Bar snap",
+  "restoreWorkspace": "Pulihkan ruang kerja",
+  "settings.restoreWindow": "Tetingkap",
+  "settings.restoreWorkspace": "Ruang kerja",
+  "settings.restoreBoth": "Kedua-duanya",
+  "settings.restoreHint": "Pulihkan mengembalikan tetingkap ke tempatnya sebelum OmaSizer mula-mula mengalihkannya, ke tempat lamanya dalam susunan jubin jika ia berjubin. “Ruang kerja” mengembalikan setiap tetingkap yang dialihkan OmaSizer di ruang kerja itu. Dengan “Kedua-duanya”, menu menawarkan kedua-duanya, dan Shift + Backspace memulihkan ruang kerja."
 }

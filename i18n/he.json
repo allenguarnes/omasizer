@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "מקלדת",
   "settings.placedWindow": "החלון שממקמים",
   "settings.otherWindows": "החלונות האחרים",
-  "settings.snapBarTitle": "סרגל הצמדה"
+  "settings.snapBarTitle": "סרגל הצמדה",
+  "restoreWorkspace": "שחזור מרחב העבודה",
+  "settings.restoreWindow": "חלון",
+  "settings.restoreWorkspace": "מרחב עבודה",
+  "settings.restoreBoth": "שניהם",
+  "settings.restoreHint": "שחזור מחזיר חלון למקום שבו היה לפני ש־OmaSizer הזיז אותו לראשונה, ולמקומו הקודם בריצוף אם היה מרוצף. “מרחב עבודה” מחזיר כל חלון ש־OmaSizer הזיז במרחב העבודה הזה. עם “שניהם” התפריט מציע את שניהם, ו־Shift + Backspace משחזר את מרחב העבודה."
 }

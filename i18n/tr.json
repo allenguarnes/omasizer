@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Klavye",
   "settings.placedWindow": "Yerleştirilen pencere",
   "settings.otherWindows": "Diğer pencereler",
-  "settings.snapBarTitle": "Yaslama çubuğu"
+  "settings.snapBarTitle": "Yaslama çubuğu",
+  "restoreWorkspace": "Çalışma alanını geri yükle",
+  "settings.restoreWindow": "Pencere",
+  "settings.restoreWorkspace": "Çalışma alanı",
+  "settings.restoreBoth": "İkisi de",
+  "settings.restoreHint": "Geri yükle, pencereyi OmaSizer'ın onu ilk kez taşımasından önceki yerine, döşeliyse döşemedeki eski yerine geri koyar. “Çalışma alanı”, OmaSizer'ın o çalışma alanında taşıdığı her pencereyi geri koyar. “İkisi de” seçiliyken menü ikisini de sunar ve Shift + Backspace çalışma alanını geri yükler."
 }

@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Lyklaborð",
   "settings.placedWindow": "Glugginn sem er settur",
   "settings.otherWindows": "Hinir gluggarnir",
-  "settings.snapBarTitle": "Smellustika"
+  "settings.snapBarTitle": "Smellustika",
+  "restoreWorkspace": "Endurheimta vinnusvæði",
+  "settings.restoreWindow": "Gluggi",
+  "settings.restoreWorkspace": "Vinnusvæði",
+  "settings.restoreBoth": "Hvort tveggja",
+  "settings.restoreHint": "Endurheimta setur glugga aftur þar sem hann var áður en OmaSizer færði hann fyrst, á sinn gamla stað í flísunum ef hann var flísaður. „Vinnusvæði“ setur aftur hvern glugga sem OmaSizer færði á því vinnusvæði. Með „Hvort tveggja“ býður valmyndin hvort tveggja og Shift + Backspace endurheimtir vinnusvæðið."
 }

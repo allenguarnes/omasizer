@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Teclat",
   "settings.placedWindow": "La finestra col·locada",
   "settings.otherWindows": "Les altres finestres",
-  "settings.snapBarTitle": "Barra d'ajust"
+  "settings.snapBarTitle": "Barra d'ajust",
+  "restoreWorkspace": "Restaura l'espai de treball",
+  "settings.restoreWindow": "Finestra",
+  "settings.restoreWorkspace": "Espai de treball",
+  "settings.restoreBoth": "Totes dues",
+  "settings.restoreHint": "Restaura torna una finestra on era abans que OmaSizer la mogués per primer cop, al seu lloc d'abans en el mosaic si hi era. «Espai de treball» torna totes les finestres que OmaSizer ha mogut en aquell espai de treball. Amb «Totes dues», el menú ofereix totes dues opcions, i Shift + Backspace restaura l'espai de treball."
 }

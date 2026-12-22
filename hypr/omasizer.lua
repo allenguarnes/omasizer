@@ -60,9 +60,10 @@ function M.zone(window, x, y, bar, grab)
 end
 
 -- How high a window stacks, as Hyprland's own hit test orders them: pinned windows,
--- then the shown special workspace, then fullscreen ones, then the rest, which Hyprland
--- lists bottom to top. A fullscreen window counts above every floating one, whatever
--- the list order, so a right-click in a fullscreen app is never taken for a titlebar's.
+-- then the shown special workspace, then fullscreen ones, then floating ones, which
+-- Hyprland lists bottom to top, then tiled ones, which it always draws below those. A
+-- fullscreen window counts above every floating one, whatever the list order, so a
+-- right-click in a fullscreen app is never taken for a titlebar's.
 local function stack_tier(window)
   if window.pinned then
     return 3
@@ -70,27 +71,41 @@ local function stack_tier(window)
     return 2
   elseif (window.fullscreen or 0) ~= 0 then
     return 1.5
+  elseif not window.floating then
+    return 0.5
   end
   return 1
 end
 
--- The floating window whose titlebar or border is under the point, and which of
--- the two, if no window above it covers the point. Only windows on a shown workspace
--- (or pinned) count: windows on other workspaces still report themselves visible.
+-- How far the point is from the window, squared; 0 inside it.
+local function distance(window, x, y)
+  local dx = math.max(window.at.x - x, 0, x - (window.at.x + window.size.x))
+  local dy = math.max(window.at.y - y, 0, y - (window.at.y + window.size.y))
+  return dx * dx + dy * dy
+end
+
+-- The window whose titlebar or border is under the point, and which of the two, if
+-- no window above it covers the point. Only windows on a shown workspace (or pinned)
+-- count: windows on other workspaces still report themselves visible.
 function M.target(windows, x, y, bar, grab)
-  local hit, hit_zone, hit_tier = nil, nil, 0
+  local hit, hit_zone, hit_tier, hit_distance = nil, nil, 0, math.huge
 
   for _, window in ipairs(windows) do
     local shown = window.pinned or (window.workspace and window.workspace.visible)
     if shown and window.visible and window.mapped and not window.hidden then
       local floating = window.floating and window.fullscreen == 0
+      local tiled = not window.floating and window.fullscreen == 0
       local titled = floating and (has_tag(window, TITLEBAR_TAG) or has_tag(window, WORKSPACE_TAG))
       -- XWayland popups and tooltips are floating windows too; only titled ones get the grab band.
-      local banded = floating and (titled or not window.xwayland)
+      -- A tiled window's band is the gap around it, where Hyprland resizes it too.
+      local banded = tiled or (floating and (titled or not window.xwayland))
       local zone = M.zone(window, x, y, titled and bar or 0, banded and grab or 0)
       local tier = stack_tier(window)
-      if zone and tier >= hit_tier then
-        hit, hit_zone, hit_tier = window, zone, tier
+      -- Tiled windows never overlap, but their bands meet in the gap between them: the
+      -- nearer window takes the click there.
+      local away = distance(window, x, y)
+      if zone and (tier > hit_tier or (tier == hit_tier and (not tiled or away <= hit_distance))) then
+        hit, hit_zone, hit_tier, hit_distance = window, zone, tier, away
       end
     end
   end

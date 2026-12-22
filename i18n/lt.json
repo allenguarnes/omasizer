@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Klaviatūra",
   "settings.placedWindow": "Dedamas langas",
   "settings.otherWindows": "Kiti langai",
-  "settings.snapBarTitle": "Pritraukimo juosta"
+  "settings.snapBarTitle": "Pritraukimo juosta",
+  "restoreWorkspace": "Atkurti darbo sritį",
+  "settings.restoreWindow": "Langas",
+  "settings.restoreWorkspace": "Darbo sritis",
+  "settings.restoreBoth": "Abu",
+  "settings.restoreHint": "Atkurti grąžina langą ten, kur jis buvo, kol OmaSizer jo pirmą kartą nepastūmė, o plytelėmis išdėstytą langą – į senąją vietą tarp plytelių. „Darbo sritis“ grąžina visus langus, kuriuos OmaSizer pastūmė toje darbo srityje. Su „Abu“ meniu siūlo abu, o Shift + Backspace atkuria darbo sritį."
 }

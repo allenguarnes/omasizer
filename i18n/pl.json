@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Klawiatura",
   "settings.placedWindow": "Umieszczane okno",
   "settings.otherWindows": "Pozostałe okna",
-  "settings.snapBarTitle": "Pasek przyciągania"
+  "settings.snapBarTitle": "Pasek przyciągania",
+  "restoreWorkspace": "Przywróć obszar roboczy",
+  "settings.restoreWindow": "Okno",
+  "settings.restoreWorkspace": "Obszar roboczy",
+  "settings.restoreBoth": "Oba",
+  "settings.restoreHint": "Przywróć odsyła okno tam, gdzie było, zanim OmaSizer pierwszy raz je przesunął, a okno z kafelków – na jego dawne miejsce wśród kafelków. „Obszar roboczy” przywraca każde okno, które OmaSizer przesunął na tym obszarze roboczym. Przy „Oba” menu oferuje oba, a Shift + Backspace przywraca obszar roboczy."
 }

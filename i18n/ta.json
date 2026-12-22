@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "விசைப்பலகை",
   "settings.placedWindow": "வைக்கப்படும் சாளரம்",
   "settings.otherWindows": "பிற சாளரங்கள்",
-  "settings.snapBarTitle": "ஸ்நாப் பட்டை"
+  "settings.snapBarTitle": "ஸ்நாப் பட்டை",
+  "restoreWorkspace": "பணியிடத்தை மீட்டமை",
+  "settings.restoreWindow": "சாளரம்",
+  "settings.restoreWorkspace": "பணியிடம்",
+  "settings.restoreBoth": "இரண்டும்",
+  "settings.restoreHint": "மீட்டமை, OmaSizer முதலில் நகர்த்துவதற்கு முன் சாளரம் இருந்த இடத்துக்கு அதைத் திருப்புகிறது; ஓடுகளாக அடுக்கப்பட்டிருந்தால் ஓடுகளுக்குள் அதன் பழைய இடத்துக்கு. “பணியிடம்” அந்தப் பணியிடத்தில் OmaSizer நகர்த்திய ஒவ்வொரு சாளரத்தையும் திருப்புகிறது. “இரண்டும்” உடன் மெனு இரண்டையும் தருகிறது, Shift + Backspace பணியிடத்தை மீட்டமைக்கிறது."
 }

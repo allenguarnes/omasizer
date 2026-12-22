@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "کی بورڈ",
   "settings.placedWindow": "رکھی جانے والی ونڈو",
   "settings.otherWindows": "دوسری ونڈوز",
-  "settings.snapBarTitle": "اسنیپ بار"
+  "settings.snapBarTitle": "اسنیپ بار",
+  "restoreWorkspace": "ورک اسپیس بحال کریں",
+  "settings.restoreWindow": "ونڈو",
+  "settings.restoreWorkspace": "ورک اسپیس",
+  "settings.restoreBoth": "دونوں",
+  "settings.restoreHint": "بحال کریں ونڈو کو وہیں لوٹاتا ہے جہاں وہ OmaSizer کے پہلی بار ہٹانے سے پہلے تھی، اور اگر ٹائل تھی تو ٹائلنگ میں اس کی پرانی جگہ پر۔ “ورک اسپیس” اس ورک اسپیس پر OmaSizer کی ہٹائی ہوئی ہر ونڈو لوٹاتا ہے۔ “دونوں” کے ساتھ مینو دونوں پیش کرتا ہے، اور Shift + Backspace ورک اسپیس بحال کرتا ہے۔"
 }

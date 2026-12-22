@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "යතුරු පුවරුව",
   "settings.placedWindow": "තබන කවුළුව",
   "settings.otherWindows": "අනෙක් කවුළු",
-  "settings.snapBarTitle": "ස්නැප් තීරුව"
+  "settings.snapBarTitle": "ස්නැප් තීරුව",
+  "restoreWorkspace": "වැඩබිම ප්‍රතිසාධනය",
+  "settings.restoreWindow": "කවුළුව",
+  "settings.restoreWorkspace": "වැඩබිම",
+  "settings.restoreBoth": "දෙකම",
+  "settings.restoreHint": "ප්‍රතිසාධනය කවුළුවක් OmaSizer පළමු වරට ගෙන යාමට පෙර තිබූ තැනට ආපසු තබයි; උළු ලෙස තිබුණේ නම් උළු අතර එහි පැරණි තැනට. “වැඩබිම” එම වැඩබිමේ OmaSizer ගෙන ගිය සෑම කවුළුවක්ම ආපසු තබයි. “දෙකම” සමඟ මෙනුව දෙකම පිරිනමයි, Shift + Backspace වැඩබිම ප්‍රතිසාධනය කරයි."
 }

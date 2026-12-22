@@ -43,11 +43,15 @@ assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", layouts: [
 assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", layouts: [] }] }).layouts, [])
 
 // A saved entry wins, with invalid presets dropped and an empty list kept empty.
-assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", center: false, clamp: false, titlebarClick: false, borderClick: false, swap: false, reflow: true, overflow: "cascade", assist: true, assistCrowded: true, assistMinimized: true, snapBar: true, snapBarHover: false, presets: [
+assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", center: false, clamp: false, titlebarClick: false, borderClick: false, swap: false, reflow: true, overflow: "cascade", restore: "both", assist: true, assistCrowded: true, assistMinimized: true, snapBar: true, snapBarHover: false, presets: [
   { width: 800, height: 600 }, { width: "x", height: 1 }, { width: -5, height: 5 }, { width: 1.5, height: 2 },
   { width: 20000, height: 5 }, { label: "Big", width: "1920", height: 1080 }
-] }] }), { presets: [{ label: "", width: 800, height: 600 }, { label: "Big", width: 1920, height: 1080 }], center: false, clamp: false, titlebarClick: false, borderClick: false, swap: false, reflow: true, overflow: "cascade", assist: true, assistCrowded: true, assistMinimized: true, snapBar: true, snapBarHover: false, layouts: read({}).layouts, outerGap: null, innerGap: null, shortcut: "SUPER + ALT + Z", moveKeys: "SUPER + CTRL + ALT", growKeys: "SUPER + CTRL + ALT + SHIFT" })
+] }] }), { presets: [{ label: "", width: 800, height: 600 }, { label: "Big", width: 1920, height: 1080 }], center: false, clamp: false, titlebarClick: false, borderClick: false, swap: false, reflow: true, overflow: "cascade", restore: "both", assist: true, assistCrowded: true, assistMinimized: true, snapBar: true, snapBarHover: false, layouts: read({}).layouts, outerGap: null, innerGap: null, shortcut: "SUPER + ALT + Z", moveKeys: "SUPER + CTRL + ALT", growKeys: "SUPER + CTRL + ALT + SHIFT" })
 assert.deepStrictEqual(read({ plugins: [{ id: "omasizer", presets: [] }] }).presets, [])
+// Restore puts back the window, the workspace or either; anything else is the window.
+assert.strictEqual(read({}).restore, "window")
+for (const value of ["window", "workspace", "both"]) assert.strictEqual(read({ plugins: [{ id: "omasizer", restore: value }] }).restore, value)
+for (const value of ["Workspace", "all", 1, null, true]) assert.strictEqual(read({ plugins: [{ id: "omasizer", restore: value }] }).restore, "window", String(value))
 // Overflow is one of three choices; anything else stacks.
 for (const value of ["stack", "cascade", "minimize"]) assert.strictEqual(read({ plugins: [{ id: "omasizer", overflow: value }] }).overflow, value)
 for (const value of ["Cascade", "tile", 1, null, true]) assert.strictEqual(read({ plugins: [{ id: "omasizer", overflow: value }] }).overflow, "stack", String(value))

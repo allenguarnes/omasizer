@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Billentyűzet",
   "settings.placedWindow": "Az elhelyezett ablak",
   "settings.otherWindows": "A többi ablak",
-  "settings.snapBarTitle": "Illesztősáv"
+  "settings.snapBarTitle": "Illesztősáv",
+  "restoreWorkspace": "Munkaterület visszaállítása",
+  "settings.restoreWindow": "Ablak",
+  "settings.restoreWorkspace": "Munkaterület",
+  "settings.restoreBoth": "Mindkettő",
+  "settings.restoreHint": "A visszaállítás oda teszi vissza az ablakot, ahol azelőtt volt, hogy az OmaSizer először elmozdította, a csempézett ablakot pedig a régi helyére a csempék közé. A „Munkaterület” minden ablakot visszaállít, amelyet az OmaSizer azon a munkaterületen mozgatott. „Mindkettő” esetén a menü mindkettőt felkínálja, és a Shift + Backspace a munkaterületet állítja vissza."
 }

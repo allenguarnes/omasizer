@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Клавиатура",
   "settings.placedWindow": "Поставяният прозорец",
   "settings.otherWindows": "Другите прозорци",
-  "settings.snapBarTitle": "Лента за прилепване"
+  "settings.snapBarTitle": "Лента за прилепване",
+  "restoreWorkspace": "Възстанови работното пространство",
+  "settings.restoreWindow": "Прозорец",
+  "settings.restoreWorkspace": "Работно пространство",
+  "settings.restoreBoth": "И двете",
+  "settings.restoreHint": "Възстановяването връща прозореца там, където е бил, преди OmaSizer да го премести за първи път, и на старото му място в мозаечната подредба, ако е бил в нея. „Работно пространство“ връща всеки прозорец, преместен от OmaSizer в това работно пространство. При „И двете“ менюто предлага и двете, а Shift + Backspace възстановява работното пространство."
 }

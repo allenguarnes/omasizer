@@ -28,10 +28,25 @@ local b = window(150, 50, 400, 300)
 assert(M.target({ a, b }, 200, 85, 30, 10) == nil)
 assert(M.target({ b, a }, 200, 85, 30, 10) == a)
 
--- Tiled and fullscreen windows have no titlebar or grab band, but still cover what is below.
+-- Tiled windows have no titlebar, but the gap around them is their border.
 local tiled = window(100, 100, 400, 300, { floating = false, tags = {} })
 assert(M.target({ tiled }, 200, 85, 30, 10) == nil)
+assert(select(2, M.target({ tiled }, 200, 95, 30, 10)) == "border")
+assert(select(2, M.target({ tiled }, 505, 200, 30, 10)) == "border")
+assert(M.target({ tiled }, 200, 200, 30, 10) == nil)   -- inside, the click is the app's
 assert(M.target({ a, tiled }, 200, 150, 30, 10) == nil)
+-- Floating windows are drawn above tiled ones, whatever the list order.
+assert(M.target({ tiled, a }, 200, 85, 30, 10) == a)
+assert(M.target({ tiled, a }, 200, 95, 30, 10) == a)
+local over = window(505, 100, 300, 300)
+assert(M.target({ over, tiled }, 503, 200, 30, 10) == over)   -- both bands, the floating one wins
+-- In the gap between two tiled windows, the nearer one takes the click, whatever the list order.
+local left = window(100, 100, 400, 300, { floating = false, tags = {} })
+local right = window(510, 100, 400, 300, { floating = false, tags = {} })
+assert(M.target({ left, right }, 502, 200, 30, 10) == left)
+assert(M.target({ right, left }, 502, 200, 30, 10) == left)
+assert(M.target({ left, right }, 508, 200, 30, 10) == right)
+assert(M.target({ right, left }, 508, 200, 30, 10) == right)
 local full = window(0, 0, 1920, 1200, { fullscreen = 2 })
 assert(M.target({ a, full }, 200, 85, 30, 10) == nil)
 assert(M.target({ full, a }, 200, 85, 30, 10) == nil)  -- a fullscreen window is above floating ones, whatever the order

@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Tastatură",
   "settings.placedWindow": "Fereastra plasată",
   "settings.otherWindows": "Celelalte ferestre",
-  "settings.snapBarTitle": "Bară de ancorare"
+  "settings.snapBarTitle": "Bară de ancorare",
+  "restoreWorkspace": "Restabilește spațiul de lucru",
+  "settings.restoreWindow": "Fereastra",
+  "settings.restoreWorkspace": "Spațiul de lucru",
+  "settings.restoreBoth": "Ambele",
+  "settings.restoreHint": "Restabilește readuce o fereastră unde era înainte ca OmaSizer s-o mute prima dată, la vechiul ei loc printre dale dacă era așezată în dale. „Spațiul de lucru” readuce fiecare fereastră pe care OmaSizer a mutat-o în acel spațiu de lucru. Cu „Ambele”, meniul le oferă pe amândouă, iar Shift + Backspace restabilește spațiul de lucru."
 }

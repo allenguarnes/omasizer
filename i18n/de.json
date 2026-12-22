@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Tastatur",
   "settings.placedWindow": "Das platzierte Fenster",
   "settings.otherWindows": "Die anderen Fenster",
-  "settings.snapBarTitle": "Snap-Leiste"
+  "settings.snapBarTitle": "Snap-Leiste",
+  "restoreWorkspace": "Arbeitsbereich wiederherstellen",
+  "settings.restoreWindow": "Fenster",
+  "settings.restoreWorkspace": "Arbeitsbereich",
+  "settings.restoreBoth": "Beides",
+  "settings.restoreHint": "Wiederherstellen setzt ein Fenster dorthin zurück, wo es war, bevor OmaSizer es zum ersten Mal verschoben hat, und an seinen alten Platz in der Kachelung, wenn es gekachelt war. „Arbeitsbereich“ setzt jedes Fenster zurück, das OmaSizer auf diesem Arbeitsbereich verschoben hat. Mit „Beides“ bietet das Menü beides an, und Shift + Backspace stellt den Arbeitsbereich wieder her."
 }

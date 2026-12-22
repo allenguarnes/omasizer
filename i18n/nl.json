@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "Toetsenbord",
   "settings.placedWindow": "Het geplaatste venster",
   "settings.otherWindows": "De andere vensters",
-  "settings.snapBarTitle": "Snapbalk"
+  "settings.snapBarTitle": "Snapbalk",
+  "restoreWorkspace": "Werkruimte herstellen",
+  "settings.restoreWindow": "Venster",
+  "settings.restoreWorkspace": "Werkruimte",
+  "settings.restoreBoth": "Beide",
+  "settings.restoreHint": "Herstellen zet een venster terug waar het stond voordat OmaSizer het voor het eerst verplaatste, op zijn oude plek in de tegels als het getegeld was. “Werkruimte” zet elk venster terug dat OmaSizer op die werkruimte heeft verplaatst. Met “Beide” biedt het menu allebei, en Shift + Backspace herstelt de werkruimte."
 }

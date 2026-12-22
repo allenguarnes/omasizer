@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "キーボード",
   "settings.placedWindow": "配置するウィンドウ",
   "settings.otherWindows": "他のウィンドウ",
-  "settings.snapBarTitle": "スナップバー"
+  "settings.snapBarTitle": "スナップバー",
+  "restoreWorkspace": "ワークスペースを元に戻す",
+  "settings.restoreWindow": "ウィンドウ",
+  "settings.restoreWorkspace": "ワークスペース",
+  "settings.restoreBoth": "両方",
+  "settings.restoreHint": "元に戻すは、OmaSizer が最初に動かす前の場所にウィンドウを戻します。タイル表示だった場合はタイル内の元の位置に戻します。「ワークスペース」は、そのワークスペースで OmaSizer が動かしたすべてのウィンドウを戻します。「両方」ではメニューに両方が表示され、Shift + Backspace でワークスペースを元に戻します。"
 }

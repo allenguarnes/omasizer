@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "صفحه‌کلید",
   "settings.placedWindow": "پنجره‌ای که جای داده می‌شود",
   "settings.otherWindows": "پنجره‌های دیگر",
-  "settings.snapBarTitle": "نوار چسباندن"
+  "settings.snapBarTitle": "نوار چسباندن",
+  "restoreWorkspace": "بازگردانی فضای کاری",
+  "settings.restoreWindow": "پنجره",
+  "settings.restoreWorkspace": "فضای کاری",
+  "settings.restoreBoth": "هر دو",
+  "settings.restoreHint": "بازگردانی پنجره را به جایی برمی‌گرداند که پیش از نخستین جابه‌جایی OmaSizer بود، و اگر کاشی‌شده بود به جای قبلی‌اش میان کاشی‌ها. «فضای کاری» همهٔ پنجره‌هایی را که OmaSizer در آن فضای کاری جابه‌جا کرده برمی‌گرداند. با «هر دو» منو هر دو را پیشنهاد می‌دهد و Shift + Backspace فضای کاری را بازمی‌گرداند."
 }

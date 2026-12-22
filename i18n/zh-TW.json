@@ -86,5 +86,10 @@
   "settings.tabKeyboard": "鍵盤",
   "settings.placedWindow": "放置的視窗",
   "settings.otherWindows": "其他視窗",
-  "settings.snapBarTitle": "貼齊列"
+  "settings.snapBarTitle": "貼齊列",
+  "restoreWorkspace": "還原工作區",
+  "settings.restoreWindow": "視窗",
+  "settings.restoreWorkspace": "工作區",
+  "settings.restoreBoth": "兩者",
+  "settings.restoreHint": "還原會把視窗放回 OmaSizer 第一次移動它之前的位置；如果它原本是平鋪的，就放回平鋪中的原位。「工作區」會把 OmaSizer 在該工作區移動過的每個視窗都放回去。選擇「兩者」時，選單同時提供兩項，Shift + Backspace 還原工作區。"
 }
