@@ -1,6 +1,7 @@
 // OmaSizer's settings live in its entry in ~/.config/omarchy/shell.json:
 // { "id": "omasizer", "presets": [{ label, width, height }], "center": true, "clamp": true,
-//   "titlebarClick": true, "borderClick": true, "swap": true, "reflow": false, "overflow": "stack",
+//   "titlebarClick": true, "borderClick": true, "swap": true, "reflow": false, "overflow": "stack", "restore": "window",
+//   "assist": false, "assistCrowded": false, "assistMinimized": false, "snapBar": false, "snapBarHover": true,
 //   "layouts": [{ name, zones: [[x, y, width, height], ...], starred }],
 //   "outerGap": 10, "innerGap": 10, "shortcut": "SUPER + ALT + Z", "moveKeys": "SUPER + CTRL + ALT",
 //   "growKeys": "SUPER + CTRL + ALT + SHIFT" }
@@ -37,6 +38,13 @@ function menuColumns(count) {
   return empty(5) < empty(4) ? 5 : 4
 }
 
+// The focused window's address, for a command that can wait behind others while the focus moves
+// on. "" when it isn't on the workspace shown (or none is), for the script to ask Hyprland.
+function focusedAddress(window, workspace) {
+  var address = window ? String(window.address || "").replace(/^0x/, "") : ""
+  return /^[0-9a-f]+$/.test(address) && window.workspace && window.workspace === workspace ? "0x" + address : ""
+}
+
 var MAX_LAYOUTS = 20
 var MAX_ZONES = 16
 var MAX_PRESETS = 50
@@ -53,6 +61,8 @@ var CYCLE_DESCRIPTION = "OmaSizer: cycle windows in a zone"
 // What happens to a window a layout has no zone left for: it stacks in the nearest zone,
 // cascades down it with every title showing, or goes to the dock.
 var OVERFLOW = ["stack", "cascade", "minimize"]
+// What Restore in the menu puts back: the window, every window OmaSizer moved on its workspace, or either.
+var RESTORE = ["window", "workspace", "both"]
 // Page Up and Page Down, with the move modifiers, cycle the windows sharing a zone. Hyprland
 // reports a key by the name it was bound with, so either name can be in use.
 var CYCLE_KEYS = [["PRIOR", "PAGE_UP"], ["NEXT", "PAGE_DOWN"]]
@@ -224,6 +234,114 @@ function spanZone(zones, first, last) {
   return [x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y]
 }
 
+// A gap's four sides, top, right, bottom and left, from one number or Hyprland's css form
+// ("5", "5 10" or "5 10 5 10"), as bin/omasizer reads them.
+function gapSides(value) {
+  var n = String(value === undefined || value === null ? "" : value).trim().split(/\s+/)
+    .map(Number).filter(function(v) { return isFinite(v) })
+  if (!n.length) return [0, 0, 0, 0]
+  if (n.length === 1) return [n[0], n[0], n[0], n[0]]
+  if (n.length === 2) return [n[0], n[1], n[0], n[1]]
+  if (n.length === 3) return [n[0], n[1], n[2], n[1]]
+  return n.slice(0, 4)
+}
+
+// A monitor's usable logical area [x, y, width, height] from Hyprland's monitor JSON, as
+// bin/omasizer works it out: a rotated monitor swaps axes, the bar's reserved space is left out.
+function monitorArea(monitor) {
+  if (!monitor || !(monitor.scale > 0) || !(monitor.width > 0) || !(monitor.height > 0)) return null
+  var px = Number(monitor.transform) % 2 === 1 ? [monitor.height, monitor.width] : [monitor.width, monitor.height]
+  // A list from Quickshell's lastIpcObject is no JavaScript array: Array.isArray says false for it.
+  var r = monitor.reserved && monitor.reserved.length === 4 ? Array.prototype.map.call(monitor.reserved, Number) : [0, 0, 0, 0]
+  return [(Number(monitor.x) || 0) + r[0], (Number(monitor.y) || 0) + r[1],
+    Math.floor(px[0] / monitor.scale) - r[0] - r[2], Math.floor(px[1] / monitor.scale) - r[1] - r[3]]
+}
+
+// Whether a fullscreen window, from Hyprland's client JSON, covers its monitor, from its monitor
+// JSON: on the scrolling layout it stays fullscreen when its column is scrolled aside. Data that is
+// missing, or older than its being fullscreen, counts as covering it.
+function coversMonitor(window, monitor) {
+  if (!window || !window.fullscreen || !window.at || !window.size || !monitor || !(monitor.scale > 0)) return true
+  var x = Number(window.at[0]) - (Number(monitor.x) || 0), y = Number(window.at[1]) - (Number(monitor.y) || 0)
+  var rotated = Number(monitor.transform) % 2 === 1
+  var width = (rotated ? monitor.height : monitor.width) / monitor.scale, height = (rotated ? monitor.width : monitor.height) / monitor.scale
+  // More than half of it on the screen, both ways.
+  function shown(from, size, whole) { return Math.min(from + size, whole) - Math.max(from, 0) > whole / 2 }
+  return shown(x, Number(window.size[0]), width) && shown(y, Number(window.size[1]), height)
+}
+
+// Where a zone's window goes in an area, border and titlebar included: the outer gap from the
+// area's edges, and half the inner gap on each side facing another zone, as bin/omasizer lays it out.
+function zoneFrame(area, zone, outer, innerHalf) {
+  if (!area || !zone) return null
+  var o = gapSides(outer), i = gapSides(innerHalf)
+  var w = area[2] - o[3] - o[1], h = area[3] - o[0] - o[2]
+  var left = area[0] + o[3] + zone[0] * w + (zone[0] > 0 ? i[3] : 0)
+  var right = area[0] + o[3] + (zone[0] + zone[2]) * w - (zone[0] + zone[2] < 0.999 ? i[1] : 0)
+  var top = area[1] + o[0] + zone[1] * h + (zone[1] > 0 ? i[0] : 0)
+  var bottom = area[1] + o[0] + (zone[1] + zone[3]) * h - (zone[1] + zone[3] < 0.999 ? i[2] : 0)
+  return [Math.round(left), Math.round(top), Math.max(1, Math.round(right - left)), Math.max(1, Math.round(bottom - top))]
+}
+
+// The shape to preview a choice of windows in: the middle of their own shapes (width over
+// height), so tall windows get tall previews. One that is very long or tall doesn't stretch it.
+function previewAspect(windows) {
+  var sum = 0, count = 0
+  for (var i = 0; windows && i < windows.length; i++) {
+    var w = windows[i] ? Number(windows[i].width) : 0, h = windows[i] ? Number(windows[i].height) : 0
+    if (!(w > 0) || !(h > 0) || !isFinite(w) || !isFinite(h)) continue
+    sum += Math.log(Math.max(0.5, Math.min(w / h, 2)))
+    count++
+  }
+  return count ? Math.exp(sum / count) : 1.6
+}
+
+// The columns that make `count` previews of one shape largest in a space: { columns, width, height },
+// the size being a preview's own. Around each go `padX` and `padY`, and `gap` between them; neither
+// side gets longer than `longest`.
+function previewGrid(count, aspect, width, height, padX, padY, gap, longest) {
+  var best = previewFit(count, aspect, width, height, padX, padY, gap, longest)
+  best.width = Math.max(1, Math.floor(best.width))
+  best.height = Math.max(1, Math.floor(best.width / aspect))
+  return best
+}
+
+function previewFit(count, aspect, width, height, padX, padY, gap, longest) {
+  var best = { columns: 1, width: 0, height: 0 }
+  for (var columns = 1; columns <= Math.max(1, count); columns++) {
+    var rows = Math.ceil(Math.max(1, count) / columns)
+    var byWidth = (width - gap * (columns - 1)) / columns - padX
+    var byHeight = ((height - gap * (rows - 1)) / rows - padY) * aspect
+    var w = Math.min(byWidth, byHeight, longest, longest * aspect)
+    if (w > best.width) best = { columns: columns, width: w, height: 0 }
+  }
+  return best
+}
+
+// Where to choose the window for a zone: the zone itself, or, when its previews would be narrower
+// than `least` there, as much of the way from it to the whole `screen` as makes them `roomy`.
+// Boxes are [x, y, width, height]; `chromeX` and `chromeY` is what the card keeps for itself.
+function chooserBox(zone, screen, count, aspect, chromeX, chromeY, padX, padY, gap, longest, least, roomy) {
+  var width = function(box) {
+    return previewFit(count, aspect, box[2] - chromeX, box[3] - chromeY, padX, padY, gap, longest).width
+  }
+  if (!screen || width(zone) >= least) return zone
+  var enough = Math.min(roomy, longest, longest * aspect), box = zone
+  for (var step = 1; step <= GRID; step++) {
+    box = zone.map(function(v, i) { return v + (screen[i] - v) * step / GRID })
+    if (width(box) >= enough) break
+  }
+  return box.map(Math.round)
+}
+
+// The preview a row below (`down`) or above the one at `index`, in its column. Below a preview with
+// a shorter last row under it comes that row's last one; past either end it goes round.
+function previewRow(index, down, columns, count) {
+  if (!(count > 0)) return 0
+  var column = index % columns, row = Math.floor(index / columns), rows = Math.ceil(count / columns)
+  return Math.min((row + (down ? 1 : rows - 1)) % rows * columns + column, count - 1)
+}
+
 // Whether `zone` lies inside `outer`, give or take rounding.
 function zoneInside(zone, outer) {
   var e = 1e-6
@@ -306,6 +424,17 @@ function fromShellConfig(text) {
     // Off unless turned on: placing a window from a layout moves no other window.
     reflow: entry.reflow === true,
     overflow: OVERFLOW.indexOf(entry.overflow) >= 0 ? entry.overflow : "stack",
+    restore: RESTORE.indexOf(entry.restore) >= 0 ? entry.restore : "window",
+    // Off unless turned on: picking a layout from the menu asks which windows go where,
+    // always, or only when there are more windows than zones to fill.
+    assist: entry.assist === true,
+    assistCrowded: entry.assistCrowded === true,
+    // And whether the windows minimized from the workspace are among those to choose from.
+    assistMinimized: entry.assistMinimized === true,
+    // The snap bar at the top of the screen: off unless turned on. Dragging a window to the top
+    // edge drops it down; pointing at the top edge opens it too, unless that is turned off.
+    snapBar: entry.snapBar === true,
+    snapBarHover: entry.snapBarHover !== false,
     layouts: Array.isArray(entry.layouts) ? sanitizeLayouts(entry.layouts) : defaultLayouts(),
     shortcut: entry.shortcut === "" ? "" : normalizeShortcut(entry.shortcut) || DEFAULT_SHORTCUT,
     moveKeys: entry.moveKeys === "" ? "" : normalizeModifiers(entry.moveKeys) || DEFAULT_MOVE_KEYS,

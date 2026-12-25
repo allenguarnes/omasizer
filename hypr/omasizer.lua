@@ -13,6 +13,7 @@
 -- bindings.lua instead, the defaults apply. It also sets
 -- `omasizer_owner`, a token of the service instance; with `omasizer_unload` set to
 -- that token instead, the file removes everything it bound, if that instance still owns it. Loading it again only changes what differs.
+-- With `omasizer_snap` true it also watches for a floating window being dragged, for the snap bar.
 
 local M = {}
 
@@ -28,7 +29,10 @@ M.CYCLE_DESCRIPTION = "OmaSizer: cycle windows in a zone"
 -- Page Up and Page Down, by the names Hyprland binds them with.
 M.CYCLE_KEYS = { Prior = "prev", Next = "next" }
 
-local WORKSPACE_TAG = "omarchy-floating-workspace" -- windows Omarchy's floating mode gives titlebars
+-- Omarchy 4.6 gives every floating window a titlebar, on any workspace, through this tag;
+-- before that only windows on a floating workspace had one, and carried the second.
+local TITLEBAR_TAG = "omarchy-titlebar"
+local WORKSPACE_TAG = "omarchy-floating-workspace"
 
 local function has_tag(window, tag)
   for _, t in ipairs(window.tags or {}) do
@@ -56,37 +60,53 @@ function M.zone(window, x, y, bar, grab)
 end
 
 -- How high a window stacks, as Hyprland's own hit test orders them: pinned windows,
--- then the shown special workspace, then fullscreen ones, then the rest, which Hyprland
--- lists bottom to top. A fullscreen window counts above every floating one, whatever
--- the list order, so a right-click in a fullscreen app is never taken for a titlebar's.
+-- then the shown special workspace, then fullscreen ones, then floating ones, which
+-- Hyprland lists bottom to top, then tiled ones, which it always draws below those. A
+-- fullscreen window counts above every floating one, whatever the list order, so a
+-- right-click in a fullscreen app is never taken for a titlebar's. On the special
+-- workspace too, tiled windows are below the floating ones.
 local function stack_tier(window)
   if window.pinned then
     return 3
   elseif window.workspace and window.workspace.special then
-    return 2
+    return (window.floating or (window.fullscreen or 0) ~= 0) and 2 or 1.75
   elseif (window.fullscreen or 0) ~= 0 then
     return 1.5
+  elseif not window.floating then
+    return 0.5
   end
   return 1
 end
 
--- The floating window whose titlebar or border is under the point, and which of
--- the two, if no window above it covers the point. Only windows on a shown workspace
--- (or pinned) count: windows on other workspaces still report themselves visible.
+-- How far the point is from the window, squared; 0 inside it.
+local function distance(window, x, y)
+  local dx = math.max(window.at.x - x, 0, x - (window.at.x + window.size.x))
+  local dy = math.max(window.at.y - y, 0, y - (window.at.y + window.size.y))
+  return dx * dx + dy * dy
+end
+
+-- The window whose titlebar or border is under the point, and which of the two, if
+-- no window above it covers the point. Only windows on a shown workspace (or pinned)
+-- count: windows on other workspaces still report themselves visible.
 function M.target(windows, x, y, bar, grab)
-  local hit, hit_zone, hit_tier = nil, nil, 0
+  local hit, hit_zone, hit_tier, hit_distance = nil, nil, 0, math.huge
 
   for _, window in ipairs(windows) do
     local shown = window.pinned or (window.workspace and window.workspace.visible)
     if shown and window.visible and window.mapped and not window.hidden then
       local floating = window.floating and window.fullscreen == 0
-      local titled = floating and has_tag(window, WORKSPACE_TAG)
+      local tiled = not window.floating and window.fullscreen == 0
+      local titled = floating and (has_tag(window, TITLEBAR_TAG) or has_tag(window, WORKSPACE_TAG))
       -- XWayland popups and tooltips are floating windows too; only titled ones get the grab band.
-      local banded = floating and (titled or not window.xwayland)
+      -- A tiled window's band is the gap around it, where Hyprland resizes it too.
+      local banded = tiled or (floating and (titled or not window.xwayland))
       local zone = M.zone(window, x, y, titled and bar or 0, banded and grab or 0)
       local tier = stack_tier(window)
-      if zone and tier >= hit_tier then
-        hit, hit_zone, hit_tier = window, zone, tier
+      -- Tiled windows never overlap, but their bands meet in the gap between them: the
+      -- nearer window takes the click there.
+      local away = distance(window, x, y)
+      if zone and (tier > hit_tier or (tier == hit_tier and (not tiled or away <= hit_distance))) then
+        hit, hit_zone, hit_tier, hit_distance = window, zone, tier, away
       end
     end
   end
@@ -128,6 +148,222 @@ M.CLICK_SLOP = 4
 
 function M.is_click(press, release)
   return math.abs(release.x - press.x) <= M.CLICK_SLOP and math.abs(release.y - press.y) <= M.CLICK_SLOP
+end
+
+-- The snap bar. Hyprland tells nobody that a window is being dragged: Omarchy's titlebars start
+-- their drags themselves, past any bind, and the left button's state can't be read. So a timer
+-- looks: a floating window that moves along with the pointer is being dragged, and stays dragged
+-- until the pointer moves on and leaves it behind. Hyprland can leave a dragged window a step
+-- behind a pointer that has just stopped, so only a pointer clearly away from where it held the
+-- window has let go of it. The shell hears of it as Hyprland "custom" events:
+--   omasizer_drag:start:<address>,<x>,<y>,<w>,<h>,<workspace> a drag began, of the window that was there
+--   omasizer_drag:at:<address>,<x>,<y>,<monitor>  the window went with the pointer, near the top
+--   omasizer_drag:away:<address>                  it went down out of there
+--   omasizer_drag:drop:<address>,<x>,<y>,<monitor> it was let go near the top, there
+--   omasizer_drag:end:<address>                   the drag ended any other way
+M.DRAG_IDLE = 120 -- ms between looks while nothing is dragged
+M.DRAG_POLL = 33 -- and while something is
+M.DRAG_BAND = 240 -- how far below the top of its monitor the pointer is reported
+M.DRAG_REACH = 1000 -- and, once it has been, still is: past the longest strip of layouts, at any scale
+M.DRAG_SLOP = 12 -- how far apart the window's and the pointer's moves may be, for a drag to start
+M.DRAG_DRIFT = 24 -- how far the pointer may get from where it held the window, still holding it
+M.DRAG_STILL = 3 -- how far the pointer may move on two looks in a row with the window staying, still holding it
+
+local function draggable(window)
+  return window and window.at and window.size and window.floating and (window.fullscreen or 0) == 0
+    and not window.pinned and window.workspace and not window.workspace.special
+    and (tonumber(window.workspace.id) or 0) ~= 0 -- a named workspace's is negative
+end
+
+local function forget_drag(drag, address)
+  drag.address, drag.dragging, drag.reported, drag.held = address, false, false, nil
+  drag.still, drag.px, drag.py, drag.went = 0, nil, nil, false
+  drag.rest_x, drag.rest_y, drag.rest_ws, drag.ws = nil, nil, nil, nil
+end
+
+-- The pointer's place as the events give it, near enough to the top of its monitor to be told; or nil.
+local function told_at(drag, cursor, monitor)
+  if monitor and cursor.y - monitor.y <= (drag.reported and M.DRAG_REACH or M.DRAG_BAND) then
+    return string.format("%d,%d,%s", math.floor(cursor.x), math.floor(cursor.y), tostring(monitor.name or ""))
+  end
+end
+
+-- One look: `drag` keeps what the last one saw. Returns the events to send, if any: at most two.
+function M.drag_step(drag, window, cursor, monitor)
+  local was = drag.dragging and drag.address or nil
+  if not draggable(window) or not cursor then
+    forget_drag(drag, nil)
+    return was and ("end:" .. was) or nil
+  end
+  local x, y, w, h = window.at.x, window.at.y, window.size.x, window.size.y
+  if drag.address ~= window.address then
+    forget_drag(drag, window.address)
+    drag.ws = window.workspace.id
+    drag.x, drag.y, drag.w, drag.h, drag.cx, drag.cy = x, y, w, h, cursor.x, cursor.y
+    return was and ("end:" .. was) or nil
+  end
+  local dx, dy, mx, my = x - drag.x, y - drag.y, cursor.x - drag.cx, cursor.y - drag.cy
+  local resized = math.abs(w - drag.w) > 1 or math.abs(h - drag.h) > 1
+  local moved = math.abs(dx) + math.abs(dy) > 0.5
+  local pointed = math.abs(mx) + math.abs(my) > 0.5
+  drag.x, drag.y, drag.w, drag.h, drag.cx, drag.cy = x, y, w, h, cursor.x, cursor.y
+  -- Whether the pointer was moving at the look before this one.
+  local went = drag.went
+  drag.went = pointed
+  local ws = drag.ws or window.workspace.id
+  drag.ws = window.workspace.id
+  local started = nil
+  if not drag.dragging then
+    -- Where the window last stood still. Pulled away fast, it can be too far behind the pointer
+    -- for the first look or two to tell a drag, and has left its place by the one that does.
+    if not (moved and pointed) or resized then
+      drag.rest_x, drag.rest_y, drag.rest_ws = x, y, window.workspace.id
+    elseif not drag.rest_x then
+      drag.rest_x, drag.rest_y, drag.rest_ws = x - dx, y - dy, ws
+    end
+    if not (moved and pointed and not resized and math.abs(dx - mx) <= M.DRAG_SLOP and math.abs(dy - my) <= M.DRAG_SLOP) then
+      return nil
+    end
+    drag.dragging, drag.reported, drag.held = true, false, nil
+    -- Where the window was before the drag: the place it leaves.
+    started = string.format("start:%s,%d,%d,%d,%d,%d", drag.address,
+      math.floor(drag.rest_x + 0.5), math.floor(drag.rest_y + 0.5), math.floor(w + 0.5), math.floor(h + 0.5),
+      math.floor(tonumber(drag.rest_ws) or 0))
+  elseif resized or (moved and not pointed and not (went and math.abs(dx) <= M.DRAG_DRIFT and math.abs(dy) <= M.DRAG_DRIFT)) then
+    -- Resized, or moved by something else: no drag any more. A little way, just after the pointer
+    -- stopped, is the window catching up with it.
+    forget_drag(drag, drag.address)
+    return "end:" .. was
+  else
+    -- Let go, once the pointer is clearly away from where it held the window: whether the window
+    -- stayed, or took a last step with it before it was let go and went on alone.
+    local let_go = pointed and (math.abs(cursor.x - x - drag.gx) > M.DRAG_DRIFT or math.abs(cursor.y - y - drag.gy) > M.DRAG_DRIFT)
+    -- Or once the pointer moves on two looks in a row and the window stays. Dragged, the window can
+    -- miss the last move before a look, but Hyprland catches it up on the next one, a frame later
+    -- at most, so it never stays behind a pointer that goes on moving.
+    if not let_go and not moved and pointed and drag.px
+      and (math.abs(cursor.x - drag.px) >= M.DRAG_STILL or math.abs(cursor.y - drag.py) >= M.DRAG_STILL) then
+      drag.still = (drag.still or 0) + 1
+      let_go = drag.still >= 2
+    end
+    if let_go then
+      local held = drag.held
+      forget_drag(drag, drag.address)
+      return held and ("drop:" .. was .. "," .. held) or ("end:" .. was)
+    end
+    if not moved then
+      return nil
+    end
+  end
+  -- The window went with the pointer: where the pointer holds it now.
+  drag.gx, drag.gy = cursor.x - x, cursor.y - y
+  drag.still, drag.px, drag.py = 0, cursor.x, cursor.y
+  drag.held = told_at(drag, cursor, monitor)
+  if drag.held then
+    drag.reported = true
+    local at = "at:" .. drag.address .. "," .. drag.held
+    if started then
+      return started, at
+    end
+    return at
+  end
+  if drag.reported then
+    drag.reported = false
+    return "away:" .. drag.address
+  end
+  return started
+end
+
+-- Hyprland runs this from its timers, as long as the config lasts. It reads only globals, and
+-- the timers call whichever look the latest load of this file left, so a new one takes over.
+local function drag_look()
+  local drag, state = _G.omasizer_drag, _G.omasizer_state
+  if not drag then
+    return
+  end
+  local ok, first, second = pcall(function()
+    if not (state and state.snap) then
+      return M.drag_step(drag, nil, nil, nil)
+    end
+    local cursor = hl.get_cursor_pos()
+    local monitor = cursor and hl.get_monitor_at(cursor.x, cursor.y)
+    return M.drag_step(drag, hl.get_active_window(), cursor, monitor)
+  end)
+  for _, message in ipairs(ok and { first, second } or {}) do
+    pcall(hl.dispatch, hl.dsp.event("omasizer_drag:" .. message))
+  end
+  -- Looking often only while something is dragged, and then with that timer alone: two looks a
+  -- moment apart, with no frame between them, would take a window held for one let go.
+  local fast = drag.dragging == true
+  if drag.fast and drag.fast_on ~= fast then
+    drag.fast_on = fast
+    if pcall(function() drag.fast:set_enabled(fast) end) or not fast then
+      pcall(function() drag.idle:set_enabled(not fast) end)
+    end
+  end
+end
+
+local function drag_tick()
+  local look = _G.omasizer_drag_look
+  if look then
+    look()
+  end
+end
+
+-- A look when a window gets the focus. The one already watched is left to the timers, unless it is
+-- dragged: Hyprland focuses the window it lets go of, and nothing else focuses one meanwhile. That
+-- drag is over then, and the next look sees the window afresh: grabbed again before the pointer
+-- moves off it, it leaves the place it was let go at. The pointer is where it was let go right
+-- now, and can have gone into another zone since the last look.
+local function drag_focus()
+  local drag = _G.omasizer_drag
+  local ok, window = pcall(hl.get_active_window)
+  if not (drag and ok and window) then
+    return
+  end
+  if window.address ~= drag.address then
+    drag_tick()
+  elseif drag.dragging then
+    local held = drag.held
+    pcall(function()
+      local cursor = hl.get_cursor_pos()
+      held = told_at(drag, cursor, hl.get_monitor_at(cursor.x, cursor.y))
+    end)
+    local over = (held and "drop:" or "end:") .. drag.address .. (held and "," .. held or "")
+    forget_drag(drag, nil)
+    pcall(hl.dispatch, hl.dsp.event("omasizer_drag:" .. over))
+    drag_tick()
+  end
+end
+
+-- The timers start once, and stop while the snap bar is off.
+function M.watch_drags(on)
+  _G.omasizer_drag_look, _G.omasizer_drag_focus = drag_look, drag_focus
+  local drag = _G.omasizer_drag
+  if on and not drag then
+    drag = { dragging = false, fast_on = false }
+    _G.omasizer_drag = drag
+    drag.idle = hl.timer(drag_tick, { timeout = M.DRAG_IDLE, type = "repeat" })
+    drag.fast = hl.timer(drag_tick, { timeout = M.DRAG_POLL, type = "repeat" })
+    drag.fast:set_enabled(false)
+    -- And a look as soon as a window gets the focus: pressing the titlebar of one without it gives
+    -- it that, and by the timer's next look the window may have left its place.
+    pcall(function()
+      drag.focus = hl.on("window.active", function()
+        -- The one the latest load of this file left, as for the timers.
+        if _G.omasizer_drag_focus then
+          _G.omasizer_drag_focus()
+        end
+      end)
+    end)
+  elseif drag then
+    if not on then
+      forget_drag(drag, nil)
+    end
+    drag.fast_on = on == true and drag.dragging == true
+    pcall(function() drag.idle:set_enabled(on == true and not drag.fast_on) end)
+    pcall(function() drag.fast:set_enabled(drag.fast_on) end)
+  end
 end
 
 local function config_number(name, fallback)
@@ -231,11 +467,15 @@ local function unbind_arrows(modifiers)
   end
 end
 
-function M.register(shortcut, clicks, move, owner, grow, cycle)
+function M.register(shortcut, clicks, move, owner, grow, cycle, snap)
   local state = _G.omasizer_state or {}
   _G.omasizer_state = state
   state.clicks = clicks
   state.owner = owner
+  state.snap = snap == true
+  if state.snap or _G.omasizer_drag then
+    M.watch_drags(state.snap)
+  end
 
   -- Bound once per Hyprland config (a reload drops it); unregistering leaves it bound but inert.
   -- state.mouse marks a hook bound by OmaSizer 1.2.0 or earlier, still loaded after an update.
@@ -321,6 +561,9 @@ function M.unregister(owner)
   unbind_arrows(state.grow)
   unbind_cycle(state.cycle)
   _G.omasizer_state = nil
+  if _G.omasizer_drag then
+    M.watch_drags(false)
+  end
 end
 
 if hl and hl.bind and _G.omasizer_unload then
@@ -344,7 +587,7 @@ elseif hl and hl.bind then
   if cycle == nil then
     cycle = move
   end
-  M.register(shortcut, _G.omasizer_clicks, move, _G.omasizer_owner, grow, cycle)
+  M.register(shortcut, _G.omasizer_clicks, move, _G.omasizer_owner, grow, cycle, _G.omasizer_snap == true)
 end
 
 return M
