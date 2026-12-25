@@ -12,7 +12,7 @@ cat >"$tmp/hyprctl" <<'STUB'
 case "$1 $2" in
 "activewindow -j") echo '{"address":"0xabc","stableId":"'"${SID:-18000012}"'","floating":true,"fullscreen":'"${FS:-0}"',"monitor":0,"workspace":{"id":1},"at":['"${AT:-300,200}"'],"size":['"${SIZE:-800,600}"'],"tags":["omarchy-floating-workspace","terminal*"]}' ;;
 # A window sent to a workspace since the log was last emptied is there, unless STUCK is set.
-"clients -j") [[ -z ${FAILONCE:-} ]] || { echo >>"$FAILONCE"; [[ $(wc -l <"$FAILONCE") != 2 ]] || exit 1; }; [[ -z ${NOCLIENTS:-} ]] || ! grep -q "workspace = " "$LOG" || exit 1; { [[ -n ${CLIENTS:-} ]] && echo "$CLIENTS" || echo '[{"address":"0xdef","stableId":"18000020","floating":false,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":[5,5],"size":[800,600],"tags":[]}]'; } | jq -c --arg closed "$([[ -s $LOG ]] && echo "${CLOSED:-}")" 'map(select(.address != $closed))' | jq -c --argjson monitors "$([[ -n ${MOVED:-} ]] && cat "$MOVED" || echo "${MONITORS:-[]}")" \
+"clients -j") [[ -z ${FAILONCE:-} ]] || { echo >>"$FAILONCE"; [[ $(wc -l <"$FAILONCE") != 2 ]] || exit "${FAILAS:-1}"; }; [[ -z ${NOCLIENTS:-} ]] || ! grep -q "workspace = " "$LOG" || exit 1; { [[ -n ${CLIENTS:-} ]] && echo "$CLIENTS" || echo '[{"address":"0xdef","stableId":"18000020","floating":false,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":[5,5],"size":[800,600],"tags":[]}]'; } | jq -c --arg closed "$([[ -s $LOG ]] && echo "${CLOSED:-}")" 'map(select(.address != $closed))' | jq -c --argjson monitors "$([[ -n ${MOVED:-} ]] && cat "$MOVED" || echo "${MONITORS:-[]}")" \
   --argjson workspaces "${WORKSPACES:-[]}" \
   --arg screens "$(sed -nE 's/^hl.dsp.workspace.move\(\{ workspace = "([0-9]+)", monitor = "([^"]+)".*/\1 \2/p' "$LOG" 2>/dev/null)" \
   --arg moves "$([[ -n ${STUCK:-} ]] || sed -nE 's/^hl.dsp.window.move\(\{ window = "address:(0x[0-9a-f]+)", workspace = "([0-9]+)".*/\1 \2/p' "$LOG" 2>/dev/null)" '
@@ -530,8 +530,10 @@ saved=$CLIENTS; export CLIENTS="$(jq -c '.[0].floating = false' <<<"$CLIENTS")"
 rm -f "$tmp/omasizer-restore.json"; : >"$LOG"; WORKSPACES='[{"id":4,"tiledLayout":"dwindle"},{"id":1,"tiledLayout":"dwindle"}]' "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null
 [[ $(jq -c '."0xdef".tiled | [.workspace, .box]' "$tmp/omasizer-restore.json") == '[4,[2000,300,500,400]]' ]] || { echo "tiled origin: $(cat "$tmp/omasizer-restore.json")" >&2; exit 1; }
 # If that can't be read there, its screen and workspace are still the ones it left.
-rm -f "$tmp/omasizer-restore.json" "$tmp/asked"; : >"$LOG"; FAILONCE="$tmp/asked" "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null
-[[ $(jq -c '."0xdef" | [.workspace, .tiled.workspace, .tiled.monitor]' "$tmp/omasizer-restore.json") == '[4,4,"DP-2"]' ]] || { echo "tiled origin unread: $(cat "$tmp/omasizer-restore.json")" >&2; exit 1; }
+for as in 1 0; do
+  rm -f "$tmp/omasizer-restore.json" "$tmp/asked"; : >"$LOG"; FAILAS=$as FAILONCE="$tmp/asked" "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null
+  [[ $(jq -c '."0xdef" | [.workspace, .tiled.workspace, .tiled.monitor]' "$tmp/omasizer-restore.json") == '[4,4,"DP-2"]' ]] || { echo "tiled origin unread ($as): $(cat "$tmp/omasizer-restore.json")" >&2; exit 1; }
+done
 # --expect: only the same window on the same workspace is moved.
 export CLIENTS="$(jq -c '.[0].stableId = "18000020"' <<<"$saved")"
 kept() { : >"$LOG"; "$root/bin/omasizer" --expect "$1" --alone --layout "$halves" --span 1 1 0xdef >/dev/null 2>&1 || true; grep -c . "$LOG" || true; }

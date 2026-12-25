@@ -305,11 +305,22 @@ local function drag_tick()
   end
 end
 
--- A look when a window gets the focus. The one already watched is left to the timers.
+-- A look when a window gets the focus. The one already watched is left to the timers, unless it is
+-- dragged: Hyprland focuses the window it lets go of, and nothing else focuses one meanwhile. That
+-- drag is over then, and the next look sees the window afresh: grabbed again before the pointer
+-- moves off it, it leaves the place it was let go at.
 local function drag_focus()
   local drag = _G.omasizer_drag
   local ok, window = pcall(hl.get_active_window)
-  if drag and ok and window and window.address ~= drag.address then
+  if not (drag and ok and window) then
+    return
+  end
+  if window.address ~= drag.address then
+    drag_tick()
+  elseif drag.dragging then
+    local over = (drag.held and "drop:" or "end:") .. drag.address .. (drag.held and "," .. drag.held or "")
+    forget_drag(drag, nil)
+    pcall(hl.dispatch, hl.dsp.event("omasizer_drag:" .. over))
     drag_tick()
   end
 end

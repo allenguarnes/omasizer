@@ -507,7 +507,7 @@ if [[ -n $on_monitor ]]; then
     # If that can't be read, at least the screen is noted: read later, it would be the wrong one.
     if [[ $floating != true ]]; then
       tiled_spot=$(tiled_snapshot) || tiled_spot=null
-      [[ $tiled_spot != null ]] || tiled_spot=$(jq -c --arg monitor "$monitor_name" '{ layout: null, workspace: .workspace.id, monitor: $monitor }' <<<"$client")
+      [[ -n $tiled_spot && $tiled_spot != null ]] || tiled_spot=$(jq -c --arg monitor "$monitor_name" '{ layout: null, workspace: .workspace.id, monitor: $monitor }' <<<"$client")
     fi
     if send_to "$there"; then locate; fi
     if [[ $monitor_name != "$on_monitor" ]]; then

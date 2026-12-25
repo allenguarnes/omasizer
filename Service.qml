@@ -77,8 +77,7 @@ Item {
   property int settingsTab: 0
 
   // Where the window being dragged was before: { address, box: [x, y, width, height, workspace] }. It stands
-  // until the hook says the drag is over: a window let go and grabbed again before the pointer
-  // moves off it is still on the same drag there, and gets no new start.
+  // until the hook says the drag is over, which can be a moment after letGo() heard of it.
   property var dragFrom: null
 
   // Nothing is dragged any more, as far as is known: the hook that would say so has gone, or the window.

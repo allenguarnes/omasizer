@@ -458,16 +458,26 @@ do
   timers[1].fn()
   assert(events[1] == "omasizer_drag:start:0x500,500,500,400,300,1", events[1])
   -- Dragged, only the fast timer looks, also when the settings change meanwhile: two looks with no
-  -- frame between them would take the window for let go. So would one for a focus it already has.
+  -- frame between them would take the window for let go.
   assert(timers[2].enabled and not timers[1].enabled)
   M.register("", nil, "", "snap", "", "", true)
   assert(timers[2].enabled and not timers[1].enabled)
+  -- Hyprland focuses the window it lets go of: the drag is over. Grabbed again before the pointer
+  -- moves off it, it leaves the place it was let go at.
   events = {}
-  for _ = 1, 3 do
-    at = { x = at.x + 4, y = at.y }
-    focused[1]()
-  end
-  assert(#events == 0 and _G.omasizer_drag.dragging)
+  focused[1]()
+  assert(#events == 1 and events[1] == "omasizer_drag:end:0x500" and timers[1].enabled and not timers[2].enabled, events[1])
+  focused[1]()
+  assert(#events == 1)                               -- focused at rest: no news
+  timers[1].fn()
+  active.at, at = { x = 500, y = 120 }, { x = 700, y = 100 }
+  timers[1].fn()
+  assert(events[2] == "omasizer_drag:start:0x500,500,420,400,300,1" and events[3] == "omasizer_drag:at:0x500,700,100,DP-1", events[2])
+  focused[1]()                                       -- let go near the top: dropped there
+  assert(events[4] == "omasizer_drag:drop:0x500,700,100,DP-1" and #events == 4)
+  active.at, at = { x = 500, y = 420 }, { x = 700, y = 400 }
+  timers[1].fn()
+  events = {}
   -- Another window getting it ends the drag.
   local held = active
   active = window(10, 10, 100, 100)
