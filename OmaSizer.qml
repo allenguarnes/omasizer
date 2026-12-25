@@ -210,6 +210,8 @@ Item {
     }
 
     root.view = "menu"
+    root.pendingOffer = ""
+    offerTimeout.stop()
     root.assist = null
     root.assistTag = ""
     root.selectedIndex = 0

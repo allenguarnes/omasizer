@@ -21,7 +21,7 @@ case "$1 $2" in
     + ([$screens | splits("\n") | select(. != "") | split(" ") | { key: .[0], value: .[1] }] | from_entries)) as $on
   | reduce ($moves | splits("\n") | select(. != "") | split(" ")) as [$a, $ws] (.; map(if .address != $a then . else
     .workspace = { id: ($ws | tonumber), name: $ws } | .monitor = (first($monitors[] | select(.activeWorkspace.id == ($ws | tonumber) or .name == $on[$ws]) | .id) // .monitor) end))' ;;
-"workspaces -j") echo "${WORKSPACES:-[]}" ;;
+"workspaces -j") [[ -z ${NOWS:-} ]] || exit 1; echo "${WORKSPACES:-[]}" ;;
 "getoption scrolling:direction") echo '{"str":"right"}' ;;
 "monitors -j") [[ -n ${MONITORS:-} ]] && echo "$MONITORS" || echo '[{"id":0,"x":0,"y":0,"width":3200,"height":2000,"scale":1.6666666,"transform":0,"reserved":[0,26,0,0]}]' ;;
 "getoption general:gaps_out") echo '{"css":"10 10 10 10"}' ;;
@@ -233,12 +233,14 @@ expect_moved() {
 }
 # A floating window with a titlebar: address, x, y, width, height, its workspace (1 unless
 # given), and "floated" for a window Omarchy's floating mode floated.
+# The focused window, 0xabc, has the stableId activewindow gives it.
+sid() { [[ $1 == 0xabc ]] && echo 18000012 || echo "sid$1"; }
 win() {
-  printf '{"address":"%s","stableId":"sid%s","floating":true,"fullscreen":0,"mapped":true,"hidden":false,"pinned":false,"monitor":0,"workspace":{"id":%s},"at":[%s,%s],"size":[%s,%s],"tags":["omarchy-floating-workspace"%s]}' \
-    "$1" "$1" "${6:-1}" "$2" "$3" "$4" "$5" "$([[ ${7:-} == floated ]] && echo ',"omarchy-mode-floated"')"
+  printf '{"address":"%s","stableId":"%s","floating":true,"fullscreen":0,"mapped":true,"hidden":false,"pinned":false,"monitor":0,"workspace":{"id":%s},"at":[%s,%s],"size":[%s,%s],"tags":["omarchy-floating-workspace"%s]}' \
+    "$1" "$(sid "$1")" "${6:-1}" "$2" "$3" "$4" "$5" "$([[ ${7:-} == floated ]] && echo ',"omarchy-mode-floated"')"
 }
 # What OmaSizer remembers for a window: placed in zone $3 of layout $2.
-note() { printf '"%s":{"zones":%s,"span":[%s,%s],"stableId":"sid%s"}' "$1" "$2" "$3" "$3" "$1"; }
+note() { printf '"%s":{"zones":%s,"span":[%s,%s],"stableId":"%s"}' "$1" "$2" "$3" "$3" "$(sid "$1")"; }
 reflow_on() { echo '{"plugins":[{"id":"omasizer","reflow":true}]}' >"$tmp/omarchy/shell.json"; }
 rm -f "$tmp/omasizer-layouts.json" "$tmp/omasizer-restore.json"
 
@@ -409,6 +411,9 @@ got=$(AT=12,68 SIZE=941,1120 CLOSED=0x123 plan --assist always --layout "$halves
 [[ $(jq -c '[.windows[].address]' <<<"$got") == '["0xdef"]' ]] || { echo "a closed window offered: $got" >&2; exit 1; }
 export CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0x123 300 300 500 400 1 floated)]"
 [[ -z $(AT=12,68 SIZE=941,1120 CLOSED=0x123 plan --assist always --layout "$halves" --span 0 0) ]] || { echo "asked with every window closed" >&2; exit 1; }
+# Nor when the window placed has closed, and its address gone to another.
+export CLIENTS="$(jq -c '.[0].stableId = "18000099"' <<<"[$(win 0xabc 12 68 941 1120),$(win 0x123 300 300 500 400 1 floated)]")"
+[[ -z $(AT=12,68 SIZE=941,1120 plan --assist always --layout "$halves" --span 0 0) ]] || { echo "asked around a closed window" >&2; exit 1; }
 # Once chosen (--chosen), only the chosen window keeps the zone: the one that was there and
 # wasn't chosen goes where the overflow setting says, like any other left over.
 export CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120),$(win 0x123 967 68 941 1120 1 floated)]"
@@ -550,6 +555,9 @@ echo '{"0xdef":{"box":[2050,50,900,1100],"workspace":-1337,"floating":false,"ful
 gone() { echo '{"0xdef":{"box":[100,50,900,1100],"workspace":7,"floating":false,"fullscreen":0,"stableId":"sid0xdef","placed":[1,1,1,1],"tiled":{"layout":"scrolling","workspace":7,"monitor":"'"$1"'"}}}' >"$tmp/omasizer-restore.json"; }
 gone DP-9; : >"$LOG"; "$root/bin/omasizer" --restore 0xdef >/dev/null
 grep -q 'float.*disable' "$LOG" && ! grep -q 'workspace = ' "$LOG" || { echo "restored to a screen in the place of its own: $(cat "$LOG")" >&2; exit 1; }
+# Hyprland not saying which workspaces there are, it stays as it is, with its note.
+gone DP-1; : >"$LOG"; NOWS=1 "$root/bin/omasizer" --restore 0xdef >/dev/null 2>&1 && { echo "restored without an answer" >&2; exit 1; }
+[[ ! -s $LOG && $(jq -c 'keys' "$tmp/omasizer-restore.json") == '["0xdef"]' ]] || { echo "restored blind: $(cat "$LOG")" >&2; exit 1; }
 # Its workspace moved to another screen on the way, it isn't tiled there, and keeps its note.
 gone DP-1; : >"$LOG"; echo "$MONITORS" | jq -c '.[0].activeWorkspace.id = 5' >"$tmp/moved"
 MOVED="$tmp/moved" WORKSPACES='[{"id":7,"monitor":"DP-3"}]' "$root/bin/omasizer" --restore 0xdef >/dev/null 2>&1 && { echo "a restore on another screen was a success" >&2; exit 1; }
