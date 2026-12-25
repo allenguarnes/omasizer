@@ -479,8 +479,8 @@ tiled_snapshot() {
         # when a window left the columns beside it.
         | def width: who as $w
             | ((.size[0] + $il + $ir + 2 * $border) / ($area[2] - $ol - $or) * 1000 | round / 1000 | [[., 1] | min, 0.1] | max) as $share
-            | if ($cols | length) > 1 or $share < 0.99 then $share
-              else first($before[].columns[][] | select(same($w)) | .width | numbers) // (if $fills then null else $share end) end;
+            | if ($cols | length) > 1 or $share < 0.99 or ($fills | not) then $share
+              else first($before[].columns[][] | select(same($w)) | .width | numbers) // null end;
           ($me | who + { width: width }) as $mine
         | ($cols | map(map(who + { width: width })) | with_left($before[0].columns // [])) as $all
         | ($all | holding($mine)) as $col

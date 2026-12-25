@@ -703,6 +703,11 @@ rm -f "$tmp/omasizer-restore.json"
 CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x111 18000021 631,38 850,1150)]" run --zone 0 0 0.5 1 0xdef >/dev/null
 CLIENTS="[$(win 0xdef 12 38 941 1150 | jq -c '.stableId = "18000020"'),$(tiled 0x111 18000099 17,38 1886,1150)]" run --zone 0.5 0 0.5 1 0x111 >/dev/null
 [[ $(jq -c '."0x111".tiled.width' "$tmp/omasizer-restore.json") == null ]] || { echo "another window's width: $(cat "$tmp/omasizer-restore.json")" >&2; exit 1; }
+# Where Hyprland leaves a column alone at its width, a full one was made that wide since.
+rm -f "$tmp/omasizer-restore.json"
+CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x111 18000021 631,38 850,1150)]" run --zone 0 0 0.5 1 0xdef >/dev/null
+FILLS='{"bool":false}' CLIENTS="[$(win 0xdef 12 38 941 1150 | jq -c '.stableId = "18000020"'),$(tiled 0x111 18000021 17,38 1886,1150)]" run --zone 0.5 0 0.5 1 0x111 >/dev/null
+[[ $(jq -c '."0x111".tiled.width' "$tmp/omasizer-restore.json") == 1 ]] || { echo "widened column's width: $(cat "$tmp/omasizer-restore.json")" >&2; exit 1; }
 # Unless Hyprland leaves a column alone at its width: then that is it.
 for option in '1886 {"bool":false} 1' '600 {"bool":true} 0.323'; do
   read -r wide FILLS want <<<"$option"; export FILLS
