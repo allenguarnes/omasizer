@@ -824,10 +824,10 @@ Item {
           width: Math.max(1, zoneBox[2] - assistView.inset * 2)
           height: Math.max(1, zoneBox[3] - assistView.inset * 2)
           radius: Style.cornerRadius
-          color: Qt.rgba(Commons.Color.menu.background.r, Commons.Color.menu.background.g, Commons.Color.menu.background.b, 0.35)
+          // Dark enough to quiet the windows behind, whatever their colour, with a little of the accent.
+          color: Util.alpha(Qt.tint(Commons.Color.menu.background, Util.alpha(Commons.Color.menu.selectedText, 0.14)), 0.82)
           border.width: Math.max(1, Style.space(2))
-          border.color: Commons.Color.menu.border
-          opacity: 0.8
+          border.color: Util.alpha(Commons.Color.menu.selectedText, 0.45)
         }
       }
 
