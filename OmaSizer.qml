@@ -796,10 +796,13 @@ Item {
         focus: root.view === "assist"
         Keys.onPressed: function(event) {
           var digit = event.key - Qt.Key_1
-          var back = event.key === Qt.Key_Up || event.key === Qt.Key_K || event.key === Qt.Key_Left || event.key === Qt.Key_H || event.key === Qt.Key_Backtab
-          var forward = event.key === Qt.Key_Down || event.key === Qt.Key_J || event.key === Qt.Key_Right || event.key === Qt.Key_L || event.key === Qt.Key_Tab
+          var up = event.key === Qt.Key_Up || event.key === Qt.Key_K
+          var down = event.key === Qt.Key_Down || event.key === Qt.Key_J
+          var back = event.key === Qt.Key_Left || event.key === Qt.Key_H || event.key === Qt.Key_Backtab
+          var forward = event.key === Qt.Key_Right || event.key === Qt.Key_L || event.key === Qt.Key_Tab
           if (event.key === Qt.Key_Escape) root.dismiss()
           else if (!root.assist) return
+          else if (up || down) root.assistPick = Presets.previewRow(root.assistPick, down, assistGrid.grid.columns, root.assistWindows.length)
           else if (back) root.assistMove(-1)
           else if (forward) root.assistMove(1)
           else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.assistPlace(root.assistPick)
@@ -824,7 +827,7 @@ Item {
           height: Math.max(1, zoneBox[3])
           radius: Style.cornerRadius
           // Dark enough to quiet the windows behind, whatever their colour, with a little of the accent.
-          color: Util.alpha(Qt.tint(Commons.Color.menu.background, Util.alpha(Commons.Color.menu.selectedText, 0.14)), 0.82)
+          color: Util.alpha(Qt.tint(Commons.Color.menu.background, Util.alpha(Commons.Color.menu.selectedText, 0.14)), 0.7)
           border.width: Math.max(1, Style.space(2))
           border.color: Util.alpha(Commons.Color.menu.selectedText, 0.45)
         }
@@ -838,7 +841,8 @@ Item {
         width: assistView.box ? Math.max(1, assistView.box[2]) : 1
         height: assistView.box ? Math.max(1, assistView.box[3]) : 1
         radius: Style.cornerRadius
-        color: Commons.Color.menu.background
+        // The windows behind show through, to keep in sight what is being arranged.
+        color: Util.alpha(Commons.Color.menu.background, 0.7)
         borderSpec: root.borderSpec
         padding: root.contentMargin
 
@@ -888,9 +892,10 @@ Item {
                 width: assistGrid.tileWidth
                 height: assistGrid.grid.height + assistGrid.labelHeight + assistGrid.pad * 2
                 radius: Style.cornerRadius
-                color: selected ? Commons.Color.menu.selectedBackground : "transparent"
+                // Less see-through than the card, so its name reads over any window.
+                color: Util.alpha(selected ? Qt.tint(Commons.Color.menu.background, Commons.Color.menu.selectedBackground) : Commons.Color.menu.background, 0.9)
                 border.width: Math.max(1, Style.space(1))
-                border.color: Commons.Color.menu.border
+                border.color: selected ? Commons.Color.menu.selectedText : Commons.Color.menu.border
 
                 Item {
                   id: previewArea

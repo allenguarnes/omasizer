@@ -293,6 +293,14 @@ function previewGrid(count, aspect, width, height, padX, padY, gap, longest, lea
   return best
 }
 
+// The preview a row below (`down`) or above the one at `index`, in its column. Below a preview with
+// a shorter last row under it comes that row's last one; past either end it goes round.
+function previewRow(index, down, columns, count) {
+  if (!(count > 0)) return 0
+  var column = index % columns, row = Math.floor(index / columns), rows = Math.ceil(count / columns)
+  return Math.min((row + (down ? 1 : rows - 1)) % rows * columns + column, count - 1)
+}
+
 // Whether `zone` lies inside `outer`, give or take rounding.
 function zoneInside(zone, outer) {
   var e = 1e-6

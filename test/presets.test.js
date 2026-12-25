@@ -221,5 +221,15 @@ for (const [count, aspect, w, h] of [[7, 0.55, 480, 880], [5, 1.6, 700, 380], [9
   assert.ok(g.columns * (g.width + 12) + (g.columns - 1) * 10 <= w && rows * (g.height + 40) + (rows - 1) * 10 <= h, JSON.stringify(g))
 }
 assert.strictEqual(grid(3, 1, 20, 20).width, 48)
+// Up and Down go by row, in the same column, and round past the ends.
+const rowMoves = (columns, count, down) => [...Array(count).keys()].map(i => ctx.previewRow(i, down, columns, count))
+assert.deepStrictEqual(rowMoves(2, 4, true), [2, 3, 0, 1])
+assert.deepStrictEqual(rowMoves(2, 4, false), [2, 3, 0, 1])
+assert.deepStrictEqual(rowMoves(3, 5, true), [3, 4, 4, 0, 1])     // a shorter last row: its last one
+assert.deepStrictEqual(rowMoves(3, 5, false), [3, 4, 4, 0, 1])
+assert.deepStrictEqual(rowMoves(1, 3, true), [1, 2, 0])           // one column: one by one
+assert.deepStrictEqual(rowMoves(1, 3, false), [2, 0, 1])
+assert.deepStrictEqual(rowMoves(3, 3, true), [0, 1, 2])           // one row: stays
+assert.strictEqual(ctx.previewRow(0, true, 2, 0), 0)
 
 console.log("ok")
