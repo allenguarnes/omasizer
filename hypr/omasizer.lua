@@ -181,6 +181,13 @@ local function forget_drag(drag, address)
   drag.rest_x, drag.rest_y, drag.rest_ws, drag.ws = nil, nil, nil, nil
 end
 
+-- The pointer's place as the events give it, near enough to the top of its monitor to be told; or nil.
+local function told_at(drag, cursor, monitor)
+  if monitor and cursor.y - monitor.y <= (drag.reported and M.DRAG_REACH or M.DRAG_BAND) then
+    return string.format("%d,%d,%s", math.floor(cursor.x), math.floor(cursor.y), tostring(monitor.name or ""))
+  end
+end
+
 -- One look: `drag` keeps what the last one saw. Returns the events to send, if any: at most two.
 function M.drag_step(drag, window, cursor, monitor)
   local was = drag.dragging and drag.address or nil
@@ -251,9 +258,8 @@ function M.drag_step(drag, window, cursor, monitor)
   -- The window went with the pointer: where the pointer holds it now.
   drag.gx, drag.gy = cursor.x - x, cursor.y - y
   drag.still, drag.px, drag.py = 0, cursor.x, cursor.y
-  local near = monitor and cursor.y - monitor.y <= (drag.reported and M.DRAG_REACH or M.DRAG_BAND)
-  if near then
-    drag.held = string.format("%d,%d,%s", math.floor(cursor.x), math.floor(cursor.y), tostring(monitor.name or ""))
+  drag.held = told_at(drag, cursor, monitor)
+  if drag.held then
     drag.reported = true
     local at = "at:" .. drag.address .. "," .. drag.held
     if started then
@@ -261,7 +267,6 @@ function M.drag_step(drag, window, cursor, monitor)
     end
     return at
   end
-  drag.held = nil
   if drag.reported then
     drag.reported = false
     return "away:" .. drag.address
@@ -308,7 +313,8 @@ end
 -- A look when a window gets the focus. The one already watched is left to the timers, unless it is
 -- dragged: Hyprland focuses the window it lets go of, and nothing else focuses one meanwhile. That
 -- drag is over then, and the next look sees the window afresh: grabbed again before the pointer
--- moves off it, it leaves the place it was let go at.
+-- moves off it, it leaves the place it was let go at. The pointer is where it was let go right
+-- now, and can have gone into another zone since the last look.
 local function drag_focus()
   local drag = _G.omasizer_drag
   local ok, window = pcall(hl.get_active_window)
@@ -318,7 +324,12 @@ local function drag_focus()
   if window.address ~= drag.address then
     drag_tick()
   elseif drag.dragging then
-    local over = (drag.held and "drop:" or "end:") .. drag.address .. (drag.held and "," .. drag.held or "")
+    local held = drag.held
+    pcall(function()
+      local cursor = hl.get_cursor_pos()
+      held = told_at(drag, cursor, hl.get_monitor_at(cursor.x, cursor.y))
+    end)
+    local over = (held and "drop:" or "end:") .. drag.address .. (held and "," .. held or "")
     forget_drag(drag, nil)
     pcall(hl.dispatch, hl.dsp.event("omasizer_drag:" .. over))
     drag_tick()
@@ -327,7 +338,7 @@ end
 
 -- The timers start once, and stop while the snap bar is off.
 function M.watch_drags(on)
-  _G.omasizer_drag_look = drag_look
+  _G.omasizer_drag_look, _G.omasizer_drag_focus = drag_look, drag_focus
   local drag = _G.omasizer_drag
   if on and not drag then
     drag = { dragging = false, fast_on = false }
@@ -337,7 +348,14 @@ function M.watch_drags(on)
     drag.fast:set_enabled(false)
     -- And a look as soon as a window gets the focus: pressing the titlebar of one without it gives
     -- it that, and by the timer's next look the window may have left its place.
-    pcall(function() drag.focus = hl.on("window.active", drag_focus) end)
+    pcall(function()
+      drag.focus = hl.on("window.active", function()
+        -- The one the latest load of this file left, as for the timers.
+        if _G.omasizer_drag_focus then
+          _G.omasizer_drag_focus()
+        end
+      end)
+    end)
   elseif drag then
     if not on then
       forget_drag(drag, nil)

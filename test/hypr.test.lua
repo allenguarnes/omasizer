@@ -436,6 +436,13 @@ M.register("", nil, "", "snap", "", "", true)
 assert(#timers == 2 and #focused == 1)
 -- The timers call whichever look the latest load left, and it looks only with the snap bar on.
 assert(type(_G.omasizer_drag_look) == "function")
+do
+  local called, real = 0, _G.omasizer_drag_focus
+  _G.omasizer_drag_focus = function() called = called + 1 end
+  focused[1]()
+  assert(called == 1)
+  _G.omasizer_drag_focus = real
+end
 local events = {}
 hl.get_cursor_pos = function() return { x = 10, y = 10 } end
 hl.get_monitor_at = function() return top end
@@ -473,8 +480,9 @@ do
   active.at, at = { x = 500, y = 120 }, { x = 700, y = 100 }
   timers[1].fn()
   assert(events[2] == "omasizer_drag:start:0x500,500,420,400,300,1" and events[3] == "omasizer_drag:at:0x500,700,100,DP-1", events[2])
-  focused[1]()                                       -- let go near the top: dropped there
-  assert(events[4] == "omasizer_drag:drop:0x500,700,100,DP-1" and #events == 4)
+  at = { x = 712, y = 90 }
+  focused[1]()                                       -- let go near the top: dropped where the pointer is by now
+  assert(events[4] == "omasizer_drag:drop:0x500,712,90,DP-1" and #events == 4, events[4])
   active.at, at = { x = 500, y = 420 }, { x = 700, y = 400 }
   timers[1].fn()
   events = {}
@@ -493,7 +501,7 @@ M.register("", nil, "", "snap", "", "", true)
 assert(#timers == 2 and #focused == 1 and timers[1].enabled)
 M.unregister("snap")
 assert(not timers[1].enabled)
-_G.omasizer_drag, _G.omasizer_drag_look = nil, nil
+_G.omasizer_drag, _G.omasizer_drag_look, _G.omasizer_drag_focus = nil, nil, nil
 hl = nil
 
 print("ok")

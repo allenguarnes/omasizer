@@ -77,17 +77,30 @@ Item {
   property int settingsTab: 0
 
   // Where the window being dragged was before: { address, box: [x, y, width, height, workspace] }. It stands
-  // until the hook says the drag is over, which can be a moment after letGo() heard of it.
+  // until the hook says the drag is over, which can be a moment after Hyprland's own event.
   property var dragFrom: null
 
   // Nothing is dragged any more, as far as is known: the hook that would say so has gone, or the window.
   function forgetDrag() {
+    letGoLate.stop()
     root.drag = null
     root.dragFrom = null
     root.dragging = ""
   }
 
-  // Hyprland focused the dragged window again near the top of a screen: it was let go there.
+  // Hyprland focused the dragged window again: it was let go. The hook hears of that too, and tells
+  // where the pointer was, a moment later; only if it doesn't, the window is dropped where the
+  // pointer was last.
+  Timer {
+    id: letGoLate
+    property string address: ""
+    interval: 150
+    onTriggered: {
+      root.letGo(address)
+      if (root.dragging === address) root.dragging = ""
+    }
+  }
+
   function letGo(address) {
     var drag = root.drag
     if (!drag || drag.address !== address) return
@@ -399,6 +412,7 @@ Item {
       if (event && String(event.name) === "custom") {
         var began = /^omasizer_drag:start:(0x[0-9a-f]+),(-?[0-9]+),(-?[0-9]+),([0-9]+),([0-9]+),(-?[0-9]+)$/.exec(String(event.data || ""))
         if (began && root.settings.snapBar) {
+          letGoLate.stop()
           root.dragFrom = { address: began[1], box: [Number(began[2]), Number(began[3]), Number(began[4]), Number(began[5]), Number(began[6])] }
           root.dragging = began[1]
         }
@@ -412,6 +426,7 @@ Item {
           } else if (said[1] === "away") {
             if (root.drag && root.drag.address === said[2]) root.drag = null
           } else {
+            letGoLate.stop()
             if (said[1] === "drop") root.dropped(told.address, told.x, told.y, told.monitor)
             root.drag = null
             root.dragFrom = null
@@ -424,11 +439,8 @@ Item {
       if (event && String(event.name) === "activewindowv2" && root.dragging) {
         var focused = "0x" + String(event.data || "").replace(/^0x/, "")
         if (focused === root.dragging) {
-          if (root.drag && root.drag.address === focused) {
-            root.letGo(focused)
-          } else {
-            root.dragging = ""
-          }
+          letGoLate.address = focused
+          letGoLate.restart()
         }
       }
       // A closed window's address can come back on a new window, so what OmaSizer
