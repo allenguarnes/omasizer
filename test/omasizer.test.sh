@@ -366,6 +366,7 @@ overflow minimize
 got=$(AT=12,68 SIZE=624,1120 plan --assist crowded --layout "$halves" --span 0 0)
 [[ $(jq -c '[.monitor, .window, .free, .zones, [.windows[].address]]' <<<"$got") == '["","0xabc",[1],[[10,36,945,1154],[965,36,945,1154]],["0x123","0xdef"]]' ]] \
   || { echo "assist plan: $got" >&2; exit 1; }
+[[ $(jq -c '[.windows[] | [.width, .height]]' <<<"$got") == '[[624,1120],[619,1120]]' ]] || { echo "assist sizes: $got" >&2; exit 1; }
 [[ $(moved_log) == $'0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' ]] || { echo "assist moved: $(moved_log)" >&2; exit 1; }
 # Two windows into thirds leave room for both: crowded doesn't ask, and reflow does what it
 # always does (here off, so nothing else moves); "always" asks.

@@ -56,7 +56,7 @@
 # zones with (when swapping is on), and prints
 # the choice to make as one line of JSON: the layout's zones as boxes on the screen, the ones
 # to fill in order, and the windows that could go there, most recently focused first, each
-# with the zone of the layout it is in now, if any. With --minimized the windows minimized
+# with its size and the zone of the layout it is in now, if any. With --minimized the windows minimized
 # from this workspace are offered too, after the others, and count as windows that could
 # follow. Not asking, it does what it would without --assist.
 # --from gives where a window dragged to the snap bar was before the drag, as x,y,width,height in
@@ -701,7 +701,7 @@ if [[ $switched == true ]]; then
       | { monitor: $monitor, window: $window, free: $free,
           zones: [$zones[] | frame(.; 0) | [.[0] - $border, .[1] - $border, .[2] + 2 * $border, .[3] + 2 * $border]],
           windows: [$choices[] | { address, class: (.class // "" | tostring), title: (.title // "" | tostring),
-            minimized: (.minimized == true), zone }] }') || assist_plan=""
+            width: (.size[0] // 0), height: (.size[1] // 0), minimized: (.minimized == true), zone }] }') || assist_plan=""
   fi
 fi
 if [[ $switched == true && -z $assist_plan && $reflowing == true ]]; then

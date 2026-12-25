@@ -263,6 +263,36 @@ function zoneFrame(area, zone, outer, innerHalf) {
   return [Math.round(left), Math.round(top), Math.max(1, Math.round(right - left)), Math.max(1, Math.round(bottom - top))]
 }
 
+// The shape to preview a choice of windows in: the middle of their own shapes (width over
+// height), so tall windows get tall previews. One that is very long or tall doesn't stretch it.
+function previewAspect(windows) {
+  var sum = 0, count = 0
+  for (var i = 0; windows && i < windows.length; i++) {
+    var w = windows[i] ? Number(windows[i].width) : 0, h = windows[i] ? Number(windows[i].height) : 0
+    if (!(w > 0) || !(h > 0) || !isFinite(w) || !isFinite(h)) continue
+    sum += Math.log(Math.max(0.5, Math.min(w / h, 2)))
+    count++
+  }
+  return count ? Math.exp(sum / count) : 1.6
+}
+
+// The columns that make `count` previews of one shape largest in a space: { columns, width, height },
+// the size being a preview's own. Around each go `padX` and `padY`, and `gap` between them; neither
+// side gets longer than `longest`, and the width no less than `least`.
+function previewGrid(count, aspect, width, height, padX, padY, gap, longest, least) {
+  var best = { columns: 1, width: 0, height: 0 }
+  for (var columns = 1; columns <= Math.max(1, count); columns++) {
+    var rows = Math.ceil(Math.max(1, count) / columns)
+    var byWidth = (width - gap * (columns - 1)) / columns - padX
+    var byHeight = ((height - gap * (rows - 1)) / rows - padY) * aspect
+    var w = Math.min(byWidth, byHeight, longest, longest * aspect)
+    if (w > best.width) best = { columns: columns, width: w, height: 0 }
+  }
+  best.width = Math.max(1, least, Math.floor(best.width))
+  best.height = Math.max(1, Math.floor(best.width / aspect))
+  return best
+}
+
 // Whether `zone` lies inside `outer`, give or take rounding.
 function zoneInside(zone, outer) {
   var e = 1e-6

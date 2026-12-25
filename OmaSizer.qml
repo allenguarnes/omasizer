@@ -862,25 +862,18 @@ Item {
             hint: "Esc"
           }
 
-          // The previews keep the windows' own shape where they can, sized so all fit the zone.
+          // The previews share one shape, near the windows' own, as large as all of them fit the zone.
           Flow {
             id: assistGrid
-            width: parent.width
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: grid.columns * tileWidth + (grid.columns - 1) * spacing
             spacing: Style.spacing.lg
-            readonly property int count: root.assistWindows.length
-            readonly property real aspect: 16 / 10
+            readonly property real pad: Style.space(6)
             readonly property real labelHeight: Style.font.title + Style.spacing.controlPaddingY * 2
-            readonly property real roomHeight: Math.max(1, assistColumn.height - assistHeader.height - assistColumn.spacing)
-            readonly property real tileWidth: {
-              var best = 0
-              for (var columns = 1; columns <= Math.max(1, count); columns++) {
-                var rows = Math.ceil(count / columns)
-                var byWidth = (width - spacing * (columns - 1)) / columns
-                var byHeight = ((roomHeight - spacing * (rows - 1)) / rows - labelHeight - Style.space(12)) * aspect
-                best = Math.max(best, Math.min(byWidth, byHeight))
-              }
-              return Math.max(Style.space(60), Math.min(best, Style.space(420)))
-            }
+            readonly property var grid: Presets.previewGrid(root.assistWindows.length, Presets.previewAspect(root.assistWindows),
+              assistColumn.width, Math.max(1, assistColumn.height - assistHeader.height - assistColumn.spacing),
+              pad * 2, labelHeight + pad * 2, spacing, Style.space(420), Style.space(48))
+            readonly property real tileWidth: grid.width + pad * 2
 
             Repeater {
               model: root.assistWindows
@@ -893,7 +886,7 @@ Item {
                 readonly property color tint: selected ? Commons.Color.menu.selectedText : Commons.Color.menu.text
 
                 width: assistGrid.tileWidth
-                height: previewArea.height + assistGrid.labelHeight + Style.space(12)
+                height: assistGrid.grid.height + assistGrid.labelHeight + assistGrid.pad * 2
                 radius: Style.cornerRadius
                 color: selected ? Commons.Color.menu.selectedBackground : "transparent"
                 border.width: Math.max(1, Style.space(1))
@@ -902,10 +895,10 @@ Item {
                 Item {
                   id: previewArea
                   anchors.top: parent.top
-                  anchors.topMargin: Style.space(6)
+                  anchors.topMargin: assistGrid.pad
                   anchors.horizontalCenter: parent.horizontalCenter
-                  width: parent.width - Style.space(12)
-                  height: Math.round(width / assistGrid.aspect)
+                  width: assistGrid.grid.width
+                  height: assistGrid.grid.height
 
                   ScreencopyView {
                     id: preview

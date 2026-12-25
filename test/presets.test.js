@@ -203,4 +203,23 @@ assert.strictEqual(ctx.spanZone(quads, 0, 4), null)
 assert.strictEqual(ctx.zoneInside(quads[1], ctx.spanZone(quads, 0, 1)), true)
 assert.strictEqual(ctx.zoneInside(quads[2], ctx.spanZone(quads, 0, 1)), false)
 
+// The chooser's previews: near the shape of the windows, and as large as the zone lets all of them be.
+const nearly = (got, want) => assert.ok(Math.abs(got - want) < 0.01, got + " is not " + want)
+nearly(ctx.previewAspect([{ width: 600, height: 1000 }, { width: 600, height: 1000 }]), 0.6)
+nearly(ctx.previewAspect([{ width: 500, height: 1000 }, { width: 1000, height: 500 }]), 1)
+nearly(ctx.previewAspect([{ width: 100, height: 1000 }]), 0.5)
+nearly(ctx.previewAspect([{ width: 3000, height: 100 }]), 2)
+for (const none of [[], null, [{}], [{ width: 0, height: 5 }]]) nearly(ctx.previewAspect(none), 1.6)
+const grid = (count, aspect, w, h) => plain(ctx.previewGrid(count, aspect, w, h, 12, 40, 10, 420, 48))
+assert.deepStrictEqual(grid(4, 0.55, 480, 880), { columns: 2, width: 217, height: 394 })   // tall windows, tall zone: two by two
+assert.deepStrictEqual(grid(1, 1.6, 1500, 900), { columns: 1, width: 420, height: 262 })    // never longer than 420
+assert.deepStrictEqual(grid(1, 0.5, 1500, 900), { columns: 1, width: 210, height: 420 })    // either way
+assert.strictEqual(grid(4, 1.6, 1500, 400).columns, 4)                                      // a wide zone: one row
+assert.strictEqual(grid(3, 1.6, 350, 900).columns, 1)                                       // wide windows, narrow zone: one column
+for (const [count, aspect, w, h] of [[7, 0.55, 480, 880], [5, 1.6, 700, 380], [9, 1, 340, 880], [2, 2, 1500, 260]]) {
+  const g = grid(count, aspect, w, h), rows = Math.ceil(count / g.columns)
+  assert.ok(g.columns * (g.width + 12) + (g.columns - 1) * 10 <= w && rows * (g.height + 40) + (rows - 1) * 10 <= h, JSON.stringify(g))
+}
+assert.strictEqual(grid(3, 1, 20, 20).width, 48)
+
 console.log("ok")
