@@ -257,6 +257,19 @@ function monitorArea(monitor) {
     Math.floor(px[0] / monitor.scale) - r[0] - r[2], Math.floor(px[1] / monitor.scale) - r[1] - r[3]]
 }
 
+// Whether a fullscreen window, from Hyprland's client JSON, covers its monitor, from its monitor
+// JSON: on the scrolling layout it stays fullscreen when its column is scrolled aside. Data that is
+// missing, or older than its being fullscreen, counts as covering it.
+function coversMonitor(window, monitor) {
+  if (!window || !window.fullscreen || !window.at || !window.size || !monitor || !(monitor.scale > 0)) return true
+  var x = Number(window.at[0]) - (Number(monitor.x) || 0), y = Number(window.at[1]) - (Number(monitor.y) || 0)
+  var rotated = Number(monitor.transform) % 2 === 1
+  var width = (rotated ? monitor.height : monitor.width) / monitor.scale, height = (rotated ? monitor.width : monitor.height) / monitor.scale
+  // More than half of it on the screen, both ways.
+  function shown(from, size, whole) { return Math.min(from + size, whole) - Math.max(from, 0) > whole / 2 }
+  return shown(x, Number(window.size[0]), width) && shown(y, Number(window.size[1]), height)
+}
+
 // Where a zone's window goes in an area, border and titlebar included: the outer gap from the
 // area's edges, and half the inner gap on each side facing another zone, as bin/omasizer lays it out.
 function zoneFrame(area, zone, outer, innerHalf) {

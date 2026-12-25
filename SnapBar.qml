@@ -25,11 +25,25 @@ Scope {
   readonly property var layouts: root.settings ? root.settings.layouts : []
   readonly property bool hoverWanted: !!root.settings && root.settings.snapBarHover
     && !!Hyprland.focusedMonitor && Hyprland.focusedMonitor.name === root.screenName && !root.covered
-  // A fullscreen app fills this screen: the top edge is its own. A maximized window leaves the bar be.
-  readonly property bool covered: {
+  // The fullscreen windows on this screen's workspace.
+  readonly property var filling: {
     var monitor = root.screen ? Hyprland.monitorFor(root.screen) : null
     var workspace = monitor ? monitor.activeWorkspace : null
-    return !!workspace && workspace.toplevels.values.some(function(t) { return !!t && !!t.wayland && t.wayland.fullscreen })
+    return workspace ? workspace.toplevels.values.filter(function(t) { return !!t && !!t.wayland && t.wayland.fullscreen }) : []
+  }
+  // A fullscreen app fills this screen: the top edge is its own. A maximized window leaves the bar be.
+  readonly property bool covered: root.filling.length > 0 && root.filling.some(function(t) {
+    var monitor = Hyprland.monitorFor(root.screen)
+    return Presets.coversMonitor(t.lastIpcObject, monitor ? monitor.lastIpcObject : null)
+  })
+  // On the scrolling layout such a window is scrolled aside with the focus, and back.
+  onFillingChanged: if (root.filling.length) Hyprland.refreshToplevels()
+  Connections {
+    target: Hyprland
+    enabled: root.filling.length > 0
+    function onRawEvent(event) {
+      if (event && (String(event.name) === "activewindowv2" || String(event.name) === "fullscreen")) Hyprland.refreshToplevels()
+    }
   }
   onHoverWantedChanged: if (!root.hoverWanted) root.hoverOpen = false
   // A window is being dragged, anywhere: the bar shows where to take it.

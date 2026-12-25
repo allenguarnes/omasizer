@@ -565,8 +565,9 @@ Item {
         Keys.onPressed: function(event) {
           var digit = event.key - Qt.Key_1
           var shift = (event.modifiers & Qt.ShiftModifier) && event.key !== Qt.Key_Backtab
-          var back = event.key === Qt.Key_Up || event.key === Qt.Key_K || event.key === Qt.Key_Left || event.key === Qt.Key_H || event.key === Qt.Key_Backtab
-          var forward = event.key === Qt.Key_Down || event.key === Qt.Key_J || event.key === Qt.Key_Right || event.key === Qt.Key_L || event.key === Qt.Key_Tab
+          var along = Util.readingKey(event, true)
+          var back = event.key === Qt.Key_Up || event.key === Qt.Key_K || along === Qt.Key_Left || event.key === Qt.Key_Backtab
+          var forward = event.key === Qt.Key_Down || event.key === Qt.Key_J || along === Qt.Key_Right || event.key === Qt.Key_Tab
           if (event.key === Qt.Key_Escape) root.dismiss()
           else if (back) shift ? root.extend(-1) : root.move(-1)
           else if (forward) shift ? root.extend(1) : root.move(1)
@@ -857,8 +858,10 @@ Item {
           var digit = event.key - Qt.Key_1
           var up = event.key === Qt.Key_Up || event.key === Qt.Key_K
           var down = event.key === Qt.Key_Down || event.key === Qt.Key_J
-          var back = event.key === Qt.Key_Left || event.key === Qt.Key_H || event.key === Qt.Key_Backtab
-          var forward = event.key === Qt.Key_Right || event.key === Qt.Key_L || event.key === Qt.Key_Tab
+          // The previews run from right to left in a right-to-left language.
+          var along = Util.readingKey(event, true)
+          var back = along === Qt.Key_Left || event.key === Qt.Key_Backtab
+          var forward = along === Qt.Key_Right || event.key === Qt.Key_Tab
           if (event.key === Qt.Key_Escape) root.dismiss()
           else if (!root.assist) return
           else if (up || down) root.assistPick = Presets.previewRow(root.assistPick, down, assistGrid.grid.columns, root.assistWindows.length)

@@ -750,6 +750,15 @@ in_one_go 'w.address == "0x111".*focus({ window = "address:0x111" })' || { echo 
 cp "$tmp/note" "$tmp/omasizer-restore.json"
 [[ $(NOEVAL=1 CLIENTS=$row layout_log --restore 0x111) == "$got" ]] || { echo "row restore without eval: $(cat "$LOG")" >&2; exit 1; }
 cp "$tmp/note" "$tmp/omasizer-restore.json"
+# A maximized or fullscreen window is a column like any other there, noted and counted: its width is
+# the screen's meanwhile, so none is noted.
+cp "$tmp/omasizer-restore.json" "$tmp/kept"; rm "$tmp/omasizer-restore.json"
+wide=$(tiled 0x222 18000022 1245,38 1886,1150 | jq -c '.fullscreen = 1')
+CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x111 18000021 631,38 600,1150),$wide]" run --zone 0 0 0.5 1 0xdef >/dev/null
+[[ $(jq -c '."0xdef".tiled.columns | map(map([.address, .width]))' "$tmp/omasizer-restore.json") == '[[["0xdef",0.323]],[["0x111",0.323]],[["0x222",null]]]' ]] || { echo "maximized column's note: $(cat "$tmp/omasizer-restore.json")" >&2; exit 1; }
+got=$(CLIENTS="[$(tiled 0x111 18000021 17,38 600,1150),$(jq -c '.at[0] = 631' <<<"$wide"),$(tiled 0xdef 18000020 2531,38 600,1150)]" layout_log --restore 0xdef)
+[[ $(grep -c 'swapcol l' <<<"$got") == 2 ]] || { echo "restore past a maximized column: $got" >&2; exit 1; }
+mv "$tmp/kept" "$tmp/omasizer-restore.json"
 # On another layout now, it is only tiled.
 got=$(WORKSPACES='[{"id":1,"tiledLayout":"dwindle"}]' CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x222 18000022 631,38 600,1150),$(tiled 0x111 18000021 1245,38 600,1150)]" layout_log --restore 0x111)
 [[ $got == 'hl.dsp.window.float({ action = "disable" })' ]] || { echo "layout changed restore: $got" >&2; exit 1; }

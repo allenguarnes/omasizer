@@ -78,6 +78,13 @@ assert.deepStrictEqual(plain(ctx.monitorArea({ x: 4800, y: 100, width: 1200, hei
 // Quickshell's lastIpcObject holds the reserved space in a list that is no JavaScript array.
 assert.deepStrictEqual(plain(ctx.monitorArea({ ...g95, reserved: { 0: 0, 1: 24, 2: 0, 3: 0, length: 4 } })), [0, 24, 4800, 1326])
 assert.strictEqual(ctx.monitorArea({ width: 0, height: 0, scale: 1 }), null)
+// A fullscreen window covers its monitor, unless the scrolling layout has scrolled it aside; not
+// known, it does. A rotated, scaled monitor further along the desktop is measured as it shows.
+const side = { x: 4800, y: 100, width: 2400, height: 3840, scale: 2, transform: 1 }
+const covers = (x, y, fullscreen = 2, size = [1920, 1200]) => ctx.coversMonitor({ fullscreen, at: [x, y], size }, side)
+assert.ok(covers(4800, 100))
+assert.ok(!covers(4800 - 960, 100) && !covers(4800 + 1500, 100) && !covers(0, 100))
+assert.ok(covers(0, 0, 0) && ctx.coversMonitor(null, side) && ctx.coversMonitor({ fullscreen: 2, at: [0, 0], size: [1, 1] }, null))
 assert.strictEqual(ctx.monitorArea(null), null)
 const area = [0, 24, 4800, 1326]
 assert.deepStrictEqual(plain(ctx.zoneFrame(area, [0, 0, 0.5, 1], 5, 2.5)), [5, 29, 2393, 1316])

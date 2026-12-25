@@ -418,10 +418,11 @@ bar_px=$(option_numbers plugin:hyprbars:bar_height)
 # without titlebars), so the title of the window behind shows above the one in front.
 step=$(( (bar_px > 0 ? bar_px : 28) + 2 * border_px ))
 
-# The tiled windows on a workspace, as Hyprland lays them out now.
+# The tiled windows on a workspace, as Hyprland lays them out now. A maximized or fullscreen one
+# covers the others, but on the scrolling layout, given as $2, it is a column among them.
 tiled_on() {
-  hyprctl clients -j | jq -c --argjson ws "$1" '[.[] | select(.workspace.id == $ws and (.floating | not)
-    and .fullscreen == 0 and .mapped != false and .hidden != true)]'
+  hyprctl clients -j | jq -c --argjson ws "$1" --arg layout "${2:-}" '[.[] | select(.workspace.id == $ws and (.floating | not)
+    and (.fullscreen == 0 or $layout == "scrolling") and .mapped != false and .hidden != true)]'
 }
 
 # Where a tiled window sits in its workspace's tiling, read just before it floats, so Restore
@@ -443,7 +444,7 @@ tiled_snapshot() {
   direction=$(hyprctl getoption scrolling:direction -j 2>/dev/null | jq -r '.str // "right"') || direction=right
   notes=$(jq -c 'if type == "object" then [.[] | objects] | sort_by(-(.seq // 0)) | map(.tiled | objects | select(.layout == "scrolling")) else [] end' "$places" 2>/dev/null) || notes='[]'
   fills=$(hyprctl getoption scrolling:fullscreen_on_one_column -j 2>/dev/null | jq '(.bool == false or .int == 0) | not' 2>/dev/null) || fills=true
-  tiled_on "$ws" | jq -c --arg a "$address" --argjson ws "$ws" --argjson notes "${notes:-[]}" --argjson fills "${fills:-true}" --arg layout "$layout" --arg direction "$direction" \
+  tiled_on "$ws" "$layout" | jq -c --arg a "$address" --argjson ws "$ws" --argjson notes "${notes:-[]}" --argjson fills "${fills:-true}" --arg layout "$layout" --arg direction "$direction" \
     --arg monitor "$monitor_name" \
     --arg gaps_in "$(option_numbers general:gaps_in)" --arg gaps_out "$(option_numbers general:gaps_out)" \
     --argjson border "$border_px" --argjson area "[$area_x, $area_y, $area_w, $area_h]" '
@@ -476,10 +477,10 @@ tiled_snapshot() {
         | ($gaps_in | sides) as [$it, $ir, $ib, $il] | ($gaps_out | sides) as [$ot, $or, $ob, $ol]
         | [$notes[] | select(.workspace == $ws and (.columns | type) == "array")] as $before
         # A column alone can fill the screen, whatever width it has: then it is the one noted last,
-        # when a window left the columns beside it.
+        # when a window left the columns beside it. So is a maximized one.
         | def width: who as $w
             | ((.size[0] + $il + $ir + 2 * $border) / ($area[2] - $ol - $or) * 1000 | round / 1000 | [[., 1] | min, 0.1] | max) as $share
-            | if ($cols | length) > 1 or $share < 0.99 or ($fills | not) then $share
+            | if .fullscreen == 0 and (($cols | length) > 1 or $share < 0.99 or ($fills | not)) then $share
               else first($before[].columns[][] | select(same($w)) | .width | numbers) // null end;
           ($me | who + { width: width }) as $mine
         | ($cols | map(map(who + { width: width })) | with_left($before[0].columns // [])) as $all
@@ -962,7 +963,7 @@ scroll_back() {
   ws=$(jq '.workspace' <<<"$spot")
   hypr_dispatch "hl.dsp.window.float({ window = \"$window\", action = \"disable\" })" settiled "$window"
   hypr_dispatch "hl.dsp.focus({ window = \"$window\" })" focuswindow "$window"
-  plan=$(tiled_on "$ws" | jq -r --argjson spot "$spot" --arg a "$address" '
+  plan=$(tiled_on "$ws" scrolling | jq -r --argjson spot "$spot" --arg a "$address" '
     (group_by(.at[0]) | sort_by(.[0].at[0]) | map(sort_by(.at[1]) | map({ address, stableId: (.stableId | tostring) }))) as $cols
     | def column($w): first(range($cols | length) as $c | select(any($cols[$c][]; .address == $w.address and .stableId == $w.stableId)) | $c) // null;
       def anchor($from; $to; $step): first(range($from; $to; $step) as $c | $spot.columns[$c][] | column(.) | select(. != null)) // null;
