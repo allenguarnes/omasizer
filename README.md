@@ -43,6 +43,16 @@ That's all. OmaSizer registers its keyboard shortcuts and right-click hook with 
 
 If <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>Z</kbd>, or an arrow with <kbd>Super</kbd> + <kbd>Ctrl</kbd> + <kbd>Alt</kbd> (with or without <kbd>Shift</kbd>), is already bound to something else, OmaSizer leaves your binding alone, tells you with a notification, and lets you pick other keys in its settings.
 
+## Updating
+
+```bash
+omarchy plugin update omasizer
+omarchy restart shell
+hyprctl reload
+```
+
+The restart loads the new version, and the reload gives Hyprland its new right-click hook. Your settings are kept.
+
 ## Usage
 
 <p align="center">
@@ -78,6 +88,22 @@ To **span zones**, press on one zone and drag to another of the same layout befo
 | <kbd>S</kbd> | Open settings |
 | <kbd>Esc</kbd> | Close |
 
+### Choosing windows and the snap bar
+
+Two more ways to arrange a workspace, both off until you turn them on in [settings](#settings).
+
+**Choose which windows go where** asks, one zone at a time, which window fills the rest of the layout you picked:
+
+<p align="center">
+  <img src="docs/screenshots/chooser.png" alt="Choosing windows for a layout of quadrants: the first window is in its zone, the next zone asks which window goes there with three numbered live previews, and the two zones after it are shaded" width="704">
+</p>
+
+The **snap bar** drops down when you drag a floating window to the top edge of the screen. Let go over a zone and the window goes there:
+
+<p align="center">
+  <img src="docs/screenshots/snapbar.png" alt="Dragging a window over the snap bar at the top of the screen: the middle zone of three columns is highlighted in the strip and outlined on the screen" width="704">
+</p>
+
 ### Moving between zones
 
 <kbd>Super</kbd> + <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + an arrow moves the focused window to the next zone in that direction, without opening the menu.
@@ -97,7 +123,7 @@ To **span zones**, press on one zone and drag to another of the same layout befo
 Choose **Settings** at the bottom of the menu, or press <kbd>S</kbd>. Settings are grouped in five tabs, and open on the tab you used last. A red dot on a tab marks something to fix: an invalid size or gap, which keeps you from saving, or keys that are already in use.
 
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="OmaSizer settings on the Behavior tab: the swap switch under The window you place, then the switches for the other windows, the choose-which-windows-go-where options indented under their switch, and the When zones run out choice" width="532">
+  <img src="docs/screenshots/settings.png" alt="OmaSizer settings on the Behavior tab: the swap switch under The window you place, then the switches for the other windows, the choose-which-windows-go-where options indented under their switch, the When zones run out choice, and the Restore choice" width="532">
 </p>
 
 **Layouts**
@@ -261,6 +287,11 @@ After editing the QML files, run `omarchy restart shell`: the running shell does
 | `SnapStrip.qml`, `SnapTab.qml`, `SnapZones.qml` | The strip of layouts, the line at the top edge, and the zones outlined on the screen |
 
 ## Credits
+
+OmaSizer is made by [Allen Guarnes](https://github.com/allenguarnes), with major contributions from [Marco Mansi (olandese)](https://github.com/olandese):
+
+- **1.6.0** ([#2](https://github.com/allenguarnes/omasizer/pull/2)): the window chooser, the snap bar, the settings tabs, restoring tiled windows to their exact place, and restoring a whole workspace.
+- **1.5.0** ([#1](https://github.com/allenguarnes/omasizer/pull/1)): fitting other windows into a new layout, filling free zones with windows that open or come back from the dock, stacking, cascading or minimizing when zones run out, and cycling through the windows in a zone.
 
 Inspired by [Sizer](https://www.brianapps.net/sizer4/) by Brian Apps, [KSizer](https://github.com/allenguarnes/KSizer) for KDE Plasma, and Microsoft PowerToys [FancyZones](https://learn.microsoft.com/en-us/windows/powertoys/fancyzones).
 
