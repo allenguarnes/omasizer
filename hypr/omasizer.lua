@@ -177,7 +177,7 @@ end
 
 local function forget_drag(drag, address)
   drag.address, drag.dragging, drag.reported, drag.held = address, false, false, nil
-  drag.still, drag.px, drag.py = 0, nil, nil
+  drag.still, drag.px, drag.py, drag.went = 0, nil, nil, false
   drag.rest_x, drag.rest_y, drag.rest_ws, drag.ws = nil, nil, nil, nil
 end
 
@@ -200,6 +200,9 @@ function M.drag_step(drag, window, cursor, monitor)
   local moved = math.abs(dx) + math.abs(dy) > 0.5
   local pointed = math.abs(mx) + math.abs(my) > 0.5
   drag.x, drag.y, drag.w, drag.h, drag.cx, drag.cy = x, y, w, h, cursor.x, cursor.y
+  -- Whether the pointer was moving at the look before this one.
+  local went = drag.went
+  drag.went = pointed
   local ws = drag.ws or window.workspace.id
   drag.ws = window.workspace.id
   local started = nil
@@ -219,8 +222,9 @@ function M.drag_step(drag, window, cursor, monitor)
     started = string.format("start:%s,%d,%d,%d,%d,%d", drag.address,
       math.floor(drag.rest_x + 0.5), math.floor(drag.rest_y + 0.5), math.floor(w + 0.5), math.floor(h + 0.5),
       math.floor(tonumber(drag.rest_ws) or 0))
-  elseif resized or (moved and not pointed) then
-    -- Resized, or moved by something else: no drag any more.
+  elseif resized or (moved and not pointed and not (went and math.abs(dx) <= M.DRAG_DRIFT and math.abs(dy) <= M.DRAG_DRIFT)) then
+    -- Resized, or moved by something else: no drag any more. A little way, just after the pointer
+    -- stopped, is the window catching up with it.
     forget_drag(drag, drag.address)
     return "end:" .. was
   else
@@ -308,6 +312,9 @@ function M.watch_drags(on)
     drag.idle = hl.timer(drag_tick, { timeout = M.DRAG_IDLE, type = "repeat" })
     drag.fast = hl.timer(drag_tick, { timeout = M.DRAG_POLL, type = "repeat" })
     drag.fast:set_enabled(false)
+    -- And a look as soon as a window gets the focus: pressing the titlebar of one without it gives
+    -- it that, and by the timer's next look the window may have left its place.
+    pcall(function() drag.focus = hl.on("window.active", drag_tick) end)
   elseif drag then
     if not on then
       forget_drag(drag, nil)

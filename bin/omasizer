@@ -3,7 +3,7 @@
 # Resize the focused (or given) Hyprland window to a size, or place it in a zone.
 #   omasizer <width> <height> [window-address]
 #   omasizer [--layout <zones-json>] --zone <x> <y> <width> <height> [window-address]
-#   omasizer [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json> [--offered <addresses-json>]]] --layout <zones-json> --span <first> <last> [window-address]
+#   omasizer [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json> [--offered <windows-json>]]] --layout <zones-json> --span <first> <last> [window-address]
 #   omasizer --move <left|right|up|down> <layouts-json> [window-address]
 #   omasizer --grow <left|right|up|down> <layouts-json> [window-address]
 #   omasizer --restore [window-address]
@@ -69,8 +69,8 @@
 # the window so it shows in its zone; a minimized one comes back from the dock first.
 # --reflow reflows as if the setting were on. After the choosing, --chosen names the windows
 # chosen for a zone: they keep it, and every other window, in a zone of the layout or not,
-# goes where the overflow setting says; --offered names the windows there were to choose from, so
-# one that opened since is left be.
+# goes where the overflow setting says; --offered gives the windows there were to choose from, each as
+# [address, stableId], so one that opened since is left be, even at the address of one that closed.
 #
 # --span places the window across zones <first> to <last> of the layout (indices
 # from 0): it fills the smallest rectangle holding both. --grow keeps the zone the
@@ -104,7 +104,7 @@ fi
 usage() {
   echo "Usage: omasizer <width> <height> [window-address]" >&2
   echo "       omasizer [--layout <zones-json>] --zone <x> <y> <width> <height> [window-address]" >&2
-  echo "       omasizer [--from <x,y,width,height[,workspace]>] [--monitor <name>] [--expect <stable-id>,<workspace>] [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json> [--offered <addresses-json>]]] --layout <zones-json> --span <first> <last> [window-address]" >&2
+  echo "       omasizer [--from <x,y,width,height[,workspace]>] [--monitor <name>] [--expect <stable-id>,<workspace>] [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json> [--offered <windows-json>]]] --layout <zones-json> --span <first> <last> [window-address]" >&2
   echo "       omasizer --move <left|right|up|down> <layouts-json> [window-address]" >&2
   echo "       omasizer --grow <left|right|up|down> <layouts-json> [window-address]" >&2
   echo "       omasizer --restore [window-address]" >&2
@@ -200,7 +200,7 @@ case ${1:-} in
     shift 2
     if [[ ${1:-} == --offered ]]; then
       offered=${2:-}
-      jq -e 'type == "array" and all(.[]; type == "string" and test("^0x[0-9a-f]+$"))' <<<"$offered" >/dev/null 2>&1 || usage
+      jq -e 'type == "array" and all(.[]; type == "array" and length == 2 and all(.[]; type == "string") and (.[0] | test("^0x[0-9a-f]+$")))' <<<"$offered" >/dev/null 2>&1 || usage
       offered=$(jq -c . <<<"$offered")
       shift 2
     fi
@@ -301,7 +301,14 @@ memory=$run_dir/omasizer-layouts.json
 # last put it, workspace the one Restore returns it to from another screen, seq when the note was
 # made, and tiled, for a window that was tiled, where it sat in the tiling (see tiled_snapshot).
 places=$run_dir/omasizer-restore.json
-trap 'rm -f "$memory.$$" "$places.$$"' EXIT
+# Maximized or fullscreen, a window leaves that to change screens; however that fails, it goes
+# back to it. Until it has arrived, this says which of them it was.
+refullscreen=""
+cleanup() {
+  rm -f "$memory.$$" "$places.$$"
+  [[ -z $refullscreen ]] || enter_fullscreen "$refullscreen" || true
+}
+trap cleanup EXIT
 
 # The window has closed, so this needs no window: it drops the address from both files.
 # Written whole and renamed into place, like every other change to them.
@@ -491,7 +498,7 @@ if [[ -n $on_monitor ]]; then
     # Maximized or fullscreen, it has its own size and its place in the tiling back only once out
     # of that, and they are to be read on the screen it leaves.
     if [[ $fullscreen != 0 ]]; then
-      was_fullscreen=$fullscreen
+      was_fullscreen=$fullscreen refullscreen=$fullscreen
       leave_fullscreen
       read_client
     fi
@@ -501,9 +508,9 @@ if [[ -n $on_monitor ]]; then
     if send_to "$there"; then locate; fi
     if [[ $monitor_name != "$on_monitor" ]]; then
       echo "omasizer: the window did not reach $on_monitor" >&2
-      [[ -z $was_fullscreen ]] || enter_fullscreen "$was_fullscreen"
       exit 1
     fi
+    refullscreen=""
   fi
 fi
 
@@ -795,7 +802,7 @@ if [[ $switched == true ]]; then
   clients=$(hyprctl clients -j) || clients='[]'
   workspace=$(jq '.workspace.id // null' <<<"$client")
   others=$(jq -c --arg a "$address" --argjson ws "$workspace" --argjson offered "$offered" '
-    map(select(.address != $a and ($offered == null or (.address | IN($offered[]))) and .workspace.id == $ws and .floating and .fullscreen == 0 and (.pinned | not)
+    map(select(.address != $a and ($offered == null or ([.address, (.stableId | tostring)] | IN($offered[]))) and .workspace.id == $ws and .floating and .fullscreen == 0 and (.pinned | not)
       and .mapped != false and .hidden != true))' <<<"$clients") || others='[]'
   # The windows minimized from this workspace, waiting in the dock: offered only with --minimized.
   parked='[]'

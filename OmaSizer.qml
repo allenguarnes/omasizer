@@ -356,7 +356,7 @@ Item {
     if (root.assistStep < root.assist.free.length && root.assistWindows.length) return
     if (root.assistWindows.length)
       root.service.run([script].concat(root.assistExpect(root.assist), ["--reflow", "--chosen", JSON.stringify(root.assistChosen),
-        "--offered", JSON.stringify(root.assist.windows.map(function(w) { return w.address })), "--layout", JSON.stringify(root.assistLayout), "--span",
+        "--offered", JSON.stringify(root.assist.windows.map(function(w) { return [w.address, String(w.stableId)] })), "--layout", JSON.stringify(root.assistLayout), "--span",
         String(root.assistSpan[0]), String(root.assistSpan[1]), root.assist.window]))
     root.dismiss()
   }

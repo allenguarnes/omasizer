@@ -362,6 +362,15 @@ first, second = look(790, 50, 1200, 30)
 assert(first == "start:0x500,740,400,400,300,1" and second == "at:0x500,1200,30,DP-1")
 -- After a drop OmaSizer moves the window, the pointer staying put: that ends a drag too.
 assert(look(12, 68, 1200, 30) == "end:0x500" and not drag.dragging)
+-- The window catching up a little with a pointer that has just stopped is still held.
+drag = {}
+look(500, 500, 600, 480)
+look(500, 180, 600, 160)
+look(500, 29, 600, 0)
+assert(look(500, 20, 600, 0) == "at:0x500,600,0,DP-1" and drag.dragging)
+assert(look(500, 90, 600, 70) == "at:0x500,600,70,DP-1")
+assert(look(500, 90, 600, 70) == nil)
+assert(look(500, 99, 600, 70) == "end:0x500")                  -- long stopped: something else moved it
 -- A resize moving the window's corner with the pointer is no drag, and resizing ends one.
 drag = {}
 look(500, 500, 500, 500)
@@ -401,8 +410,13 @@ first, second = M.drag_step(drag, dragged, { x = 5150, y = 320 }, right)
 assert(first == "start:0x5000,5000,500,400,300,1" and second == "at:0x5000,5150,320,eDP-1")
 
 -- The watch starts with the snap bar, stops without it, and is never started twice.
-local timers = {}
+local timers, focused = {}, {}
 hl = {
+  on = function(event, fn)
+    assert(event == "window.active")
+    focused[#focused + 1] = fn
+    return { remove = function() end }
+  end,
   bind = function() end,
   unbind = function() end,
   dsp = { exec_cmd = function(command) return command end },
@@ -419,7 +433,7 @@ assert(#timers == 0 and _G.omasizer_drag == nil)    -- off: nothing runs
 M.register("", nil, "", "snap", "", "", true)
 assert(#timers == 2 and timers[1].enabled and not timers[2].enabled)
 M.register("", nil, "", "snap", "", "", true)
-assert(#timers == 2)
+assert(#timers == 2 and #focused == 1)
 -- The timers call whichever look the latest load left, and it looks only with the snap bar on.
 assert(type(_G.omasizer_drag_look) == "function")
 local events = {}
@@ -430,10 +444,27 @@ hl.dispatch = function(event) events[#events + 1] = event end
 hl.dsp.event = function(text) return text end
 timers[1].fn()
 assert(#events == 0 and not timers[2].enabled)
+-- A window without the focus gets it as its titlebar is pressed, and is looked at right then: by
+-- the next look it has left its place.
+do
+  local active = window(10, 10, 100, 100)
+  local at = { x = 700, y = 480 }
+  hl.get_cursor_pos = function() return at end
+  hl.get_active_window = function() return active end
+  timers[1].fn()
+  active = window(500, 500, 400, 300)
+  focused[1]()
+  active.at, at = { x = 500, y = 420 }, { x = 700, y = 400 }
+  timers[1].fn()
+  assert(events[1] == "omasizer_drag:start:0x500,500,500,400,300,1", events[1])
+  hl.get_active_window = function() return nil end
+  timers[1].fn()
+  events = {}
+end
 M.register("", nil, "", "snap", "", "", false)
 assert(not timers[1].enabled and not timers[2].enabled)
 M.register("", nil, "", "snap", "", "", true)
-assert(#timers == 2 and timers[1].enabled)
+assert(#timers == 2 and #focused == 1 and timers[1].enabled)
 M.unregister("snap")
 assert(not timers[1].enabled)
 _G.omasizer_drag, _G.omasizer_drag_look = nil, nil

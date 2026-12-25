@@ -214,7 +214,8 @@ Item {
     }
     var clicks = "{ titlebar = " + (root.settings.titlebarClick !== false) + ", border = " + (root.settings.borderClick !== false) + " }"
     var reset = root.reloaded ? "omasizer_state = nil omasizer_mouse = nil if omasizer_drag then "
-      + "pcall(function() omasizer_drag.idle:set_enabled(false) end) pcall(function() omasizer_drag.fast:set_enabled(false) end) end "
+      + "pcall(function() omasizer_drag.idle:set_enabled(false) end) pcall(function() omasizer_drag.fast:set_enabled(false) end) "
+      + "pcall(function() omasizer_drag.focus:remove() end) end "
       + "omasizer_drag = nil " : ""
     root.reloaded = false
     hookLoader.command = ["timeout", "-k", "1", "2", "hyprctl", "eval", reset + "omasizer_unload = nil omasizer_owner = \"" + root.owner + "\" omasizer_shortcut = \"" + shortcut

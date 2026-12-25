@@ -23,7 +23,7 @@ case "$1 $2" in
     .workspace = { id: ($ws | tonumber), name: $ws } | .monitor = (first($monitors[] | select(.activeWorkspace.id == ($ws | tonumber) or .name == $on[$ws]) | .id) // .monitor) end))' ;;
 "workspaces -j") [[ -z ${NOWS:-} ]] || exit 1; echo "${WORKSPACES:-[]}" ;;
 "getoption scrolling:direction") echo '{"str":"right"}' ;;
-"monitors -j") [[ -n ${MONITORS:-} ]] && echo "$MONITORS" || echo '[{"id":0,"x":0,"y":0,"width":3200,"height":2000,"scale":1.6666666,"transform":0,"reserved":[0,26,0,0]}]' ;;
+"monitors -j") [[ -z ${NOMONITORS:-} ]] || ! grep -q "workspace = " "$LOG" || exit 1; [[ -n ${MONITORS:-} ]] && echo "$MONITORS" || echo '[{"id":0,"x":0,"y":0,"width":3200,"height":2000,"scale":1.6666666,"transform":0,"reserved":[0,26,0,0]}]' ;;
 "getoption general:gaps_out") echo '{"css":"10 10 10 10"}' ;;
 "getoption general:gaps_in") echo '{"css":"5 5 5 5"}' ;;
 "getoption general:border_size") echo '{"int":2}' ;;
@@ -439,7 +439,10 @@ rm "$tmp/omarchy/shell.json"
 echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note 0xdef "$halves" 1),$(note 0x123 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
 echo '{"plugins":[{"id":"omasizer","overflow":"minimize"}]}' >"$tmp/omarchy/shell.json"
 CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120),$(win 0x123 967 68 941 1120),$(win 0x777 300 300 500 400 1 floated)]" AT=12,68 SIZE=941,1120 \
-  expect_moved $'0xdef minimize\n0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --reflow --chosen '["0x123"]' --offered '["0x123","0xdef"]' --layout "$halves" --span 0 0
+  expect_moved $'0xdef minimize\n0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --reflow --chosen '["0x123"]' --offered '[["0x123","sid0x123"],["0xdef","sid0xdef"]]' --layout "$halves" --span 0 0
+# Nor one that got the address of a window that closed meanwhile.
+CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120),$(win 0x123 967 68 941 1120)]" AT=12,68 SIZE=941,1120 \
+  expect_moved $'0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --reflow --chosen '["0x123"]' --offered '[["0x123","sid0x123"],["0xdef","1800beef"]]' --layout "$halves" --span 0 0
 rm "$tmp/omarchy/shell.json"
 # Nothing could follow, or no zone is free: nothing to ask.
 export CLIENTS="[$(win 0xabc 12 68 941 1120)]"
@@ -580,6 +583,9 @@ rm -f "$tmp/omasizer-restore.json"; : >"$LOG"; "$root/bin/omasizer" --monitor DP
 # Nor when Hyprland doesn't say where it is.
 : >"$LOG"; NOCLIENTS=1 "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null 2>&1 && { echo "a lost window was a success" >&2; exit 1; }
 [[ $(tail -1 "$LOG") == *'mode = "maximized", action = "set"'* ]] || { echo "not maximized again unseen: $(cat "$LOG")" >&2; exit 1; }
+# Nor when it doesn't say which screens there are, once the window is there.
+: >"$LOG"; NOMONITORS=1 "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null 2>&1 && { echo "an unknown screen was a success" >&2; exit 1; }
+[[ $(tail -1 "$LOG") == *'mode = "maximized", action = "set"'* ]] || { echo "not maximized again without screens: $(cat "$LOG")" >&2; exit 1; }
 # Nor when the workspace has moved to another screen meanwhile.
 cat >"$tmp/moved" <<<"$(jq -c '.[0] |= (.activeWorkspace.id = 5)' <<<"$MONITORS")"
 : >"$LOG"; MOVED="$tmp/moved" "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null 2>&1 && { echo "a workspace on another screen was a success" >&2; exit 1; }
@@ -591,7 +597,7 @@ unset MONITORS
 # Only one of them, and only with a layout and a span; --minimized only right after --assist's choice.
 for args in "--assist sometimes --layout $halves --span 0 0" "--alone --zone 0 0 0.5 1" "--reflow 800 600" "--alone --assist always --layout $halves --span 0 0" \
   "--minimized --layout $halves --span 0 0" "--alone --minimized --layout $halves --span 0 0" "--assist --minimized always --layout $halves --span 0 0" \
-  "--reflow --chosen 0x123 --layout $halves --span 0 0" "--reflow --chosen [1] --layout $halves --span 0 0" "--reflow --offered [] --layout $halves --span 0 0" "--reflow --chosen [] --offered [1] --layout $halves --span 0 0" "--chosen [] --layout $halves --span 0 0"; do
+  "--reflow --chosen 0x123 --layout $halves --span 0 0" "--reflow --chosen [1] --layout $halves --span 0 0" "--reflow --offered [] --layout $halves --span 0 0" "--reflow --chosen [] --offered [1] --layout $halves --span 0 0" "--reflow --chosen [] --offered [\"0x123\"] --layout $halves --span 0 0" "--chosen [] --layout $halves --span 0 0"; do
   if "$root/bin/omasizer" $args 2>/dev/null; then echo "accepted: $args" >&2; exit 1; fi
 done
 
