@@ -98,12 +98,12 @@ Item {
   }
 
   // Puts a window in a zone of the layout at `layoutIndex`, on the screen whose bar it was picked
-  // from; without an address, the focused one.
+  // from; without an address, the focused one. `dragged` says it was dropped there.
   // With "Choose which windows go where" on, bin/omasizer may offer to choose which windows go in
   // the layout's other zones: then the menu opens to ask, the window already in its zone.
   property var asking: null
 
-  function place(layoutIndex, zone, address, monitor) {
+  function place(layoutIndex, zone, address, monitor, dragged) {
     var layout = root.settings.layouts[layoutIndex]
     if (!layout || !(zone >= 0 && zone < layout.zones.length) || (address && !/^0x[0-9a-f]+$/.test(address))) return
     var ask = root.settings.assist && layout.zones.length > 1
@@ -113,7 +113,7 @@ Item {
       if (root.settings.assistMinimized) command.push("--minimized")
     }
     // A window dropped from the bar leaves the place it was dragged from, not the one it was let go at.
-    var from = address && root.dragFrom && root.dragFrom.address === address ? root.dragFrom.box : null
+    var from = dragged && root.dragFrom && root.dragFrom.address === address ? root.dragFrom.box : null
     if (/^[A-Za-z0-9_.:-]+$/.test(monitor || "")) command.splice(1, 0, "--monitor", monitor)
     if (from) command.splice(1, 0, "--from", from.join(","))
     command = command.concat(["--layout", JSON.stringify(layout.zones), "--span", String(zone), String(zone)])

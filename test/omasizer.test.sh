@@ -405,6 +405,11 @@ echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note
 echo '{"plugins":[{"id":"omasizer","overflow":"minimize"}]}' >"$tmp/omarchy/shell.json"
 AT=12,68 SIZE=941,1120 expect_moved $'0xdef minimize\n0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --reflow --chosen '["0x123"]' --layout "$halves" --span 0 0
 rm "$tmp/omarchy/shell.json"
+# Also one that was offered for sitting in a zone, though OmaSizer never placed it.
+echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note 0x123 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+echo '{"plugins":[{"id":"omasizer","overflow":"minimize"}]}' >"$tmp/omarchy/shell.json"
+AT=12,68 SIZE=941,1120 expect_moved $'0xdef minimize\n0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --reflow --chosen '["0x123"]' --layout "$halves" --span 0 0
+rm "$tmp/omarchy/shell.json"
 # Nothing could follow, or no zone is free: nothing to ask.
 export CLIENTS="[$(win 0xabc 12 68 941 1120)]"
 [[ -z $(AT=12,68 SIZE=941,1120 plan --assist always --layout "$thirds" --span 0 0) ]] || { echo "asked with no window to choose" >&2; exit 1; }
@@ -502,11 +507,22 @@ export CLIENTS="[$(parked 0xdef 4 | jq -c '.stableId = "18000020"')]"
 # Named workspaces have negative ids: a choice offered on one can be made.
 export CLIENTS="$(jq -c '.[0].stableId = "18000020" | .[0].workspace = { id: -1337, name: "mail" }' <<<"$saved")"
 [[ $(kept 18000020,-1337) != 0 && $(kept 18000020,-1338) == 0 ]] || { echo "a named workspace was misread" >&2; exit 1; }
+# A scrolling column can lie past its screen's edge, over the next one: placed on its own screen, it
+# is restored there, not sent to the one its box is over.
+export CLIENTS="$(jq -c '.[0] |= (.floating = false | .monitor = 0 | .workspace.id = 1)' <<<"$saved")"
+rm -f "$tmp/omasizer-restore.json"; : >"$LOG"
+WORKSPACES='[{"id":1,"monitor":"DP-1","tiledLayout":"scrolling"},{"id":4,"monitor":"DP-2","tiledLayout":"scrolling"}]' "$root/bin/omasizer" --layout "$halves" --span 0 0 0xdef >/dev/null
+export CLIENTS="$(jq -c '.[0].floating = true' <<<"$CLIENTS")"
+WORKSPACES='[{"id":1,"monitor":"DP-1","tiledLayout":"scrolling"},{"id":4,"monitor":"DP-2","tiledLayout":"scrolling"}]' "$root/bin/omasizer" --restore 0xdef >/dev/null
+grep -q 'float.*disable' "$LOG" && ! grep -q 'workspace = ' "$LOG" || { echo "a scrolling window left its screen: $(cat "$LOG")" >&2; exit 1; }
 # Maximized, it leaves that before it changes screens, and its note says it was maximized.
 export CLIENTS="$(jq -c '.[0].fullscreen = 1' <<<"$saved")"
 rm -f "$tmp/omasizer-restore.json"; : >"$LOG"; "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null
 [[ $(head -2 "$LOG" | grep -oE 'unset|workspace = "1"' | xargs) == 'unset workspace = 1' && $(jq -c '."0xdef" | [.fullscreen, .box, .workspace]' "$tmp/omasizer-restore.json") == '[1,[2000,300,500,400],4]' ]] \
   || { echo "maximized origin: $(cat "$LOG" "$tmp/omasizer-restore.json")" >&2; exit 1; }
+# When it doesn't get there, it is maximized again where it is.
+: >"$LOG"; STUCK=1 "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null 2>&1 && { echo "a stuck maximized window was a success" >&2; exit 1; }
+[[ $(tail -1 "$LOG") == *'mode = "maximized", action = "set"'* ]] || { echo "not maximized again: $(cat "$LOG")" >&2; exit 1; }
 CLIENTS=$saved_clients
 "$root/bin/omasizer" --monitor 'DP 1' --layout "$halves" --span 0 0 >/dev/null 2>&1 && { echo "a bad screen name was taken" >&2; exit 1; }
 "$root/bin/omasizer" --monitor DP-1 800 600 >/dev/null 2>&1 && { echo "--monitor was taken without a layout" >&2; exit 1; }
@@ -587,7 +603,7 @@ columns="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x111 18000021 631,38 6
 rm -f "$tmp/omasizer-restore.json"
 CLIENTS=$columns run --zone 0 0 0.5 1 0xdef >/dev/null
 CLIENTS=$columns run --zone 0.5 0 0.5 1 0x222 >/dev/null
-[[ $(jq -c '."0xdef".tiled' "$tmp/omasizer-restore.json") == '{"layout":"scrolling","workspace":1,"columns":[[{"address":"0xdef","stableId":"18000020"}],[{"address":"0x111","stableId":"18000021"},{"address":"0x222","stableId":"18000022"}]],"column":0,"row":0,"width":0.323}' ]] \
+[[ $(jq -c '."0xdef".tiled' "$tmp/omasizer-restore.json") == '{"layout":"scrolling","workspace":1,"monitor":"","columns":[[{"address":"0xdef","stableId":"18000020"}],[{"address":"0x111","stableId":"18000021"},{"address":"0x222","stableId":"18000022"}]],"column":0,"row":0,"width":0.323}' ]] \
   || { echo "scrolling note: $(jq -c '."0xdef"' "$tmp/omasizer-restore.json")" >&2; exit 1; }
 [[ $(jq -c '."0x222".tiled | [.column, .row]' "$tmp/omasizer-restore.json") == '[1,1]' ]] || { echo "shared column note: $(jq -c '."0x222"' "$tmp/omasizer-restore.json")" >&2; exit 1; }
 layout_log() { : >"$LOG"; "$root/bin/omasizer" "$@"; { grep -E 'float|layout|swap' "$LOG" || true; } | sed -E 's/window = "address:0x[a-f0-9]+"(, )?//'; }

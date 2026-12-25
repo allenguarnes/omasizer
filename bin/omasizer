@@ -424,6 +424,7 @@ tiled_snapshot() {
   layout=$(hyprctl workspaces -j | jq -r --argjson ws "$ws" 'first(.[] | select(.id == $ws) | .tiledLayout // "") // ""') || layout=""
   direction=$(hyprctl getoption scrolling:direction -j 2>/dev/null | jq -r '.str // "right"') || direction=right
   tiled_on "$ws" | jq -c --arg a "$address" --argjson ws "$ws" --arg layout "$layout" --arg direction "$direction" \
+    --arg monitor "$monitor_name" \
     --arg gaps_in "$(option_numbers general:gaps_in)" --arg gaps_out "$(option_numbers general:gaps_out)" \
     --argjson border "$border_px" --argjson area "[$area_x, $area_y, $area_w, $area_h]" '
     def sides: [splits(" +") | select(. != "") | tonumber] | if length == 1 then [.[0], .[0], .[0], .[0]] elif length == 2 then [.[0], .[1], .[0], .[1]] else . end;
@@ -436,14 +437,14 @@ tiled_snapshot() {
         ($tiled | group_by(.at[0]) | sort_by(.[0].at[0]) | map(sort_by(.at[1]))) as $cols
         | first(range($cols | length) as $c | select(any($cols[$c][]; .address == $a)) | $c) as $col
         | ($gaps_in | sides) as [$it, $ir, $ib, $il] | ($gaps_out | sides) as [$ot, $or, $ob, $ol]
-        | { layout: "scrolling", workspace: $ws, columns: ($cols | map(map(who))), column: $col,
+        | { layout: "scrolling", workspace: $ws, monitor: $monitor, columns: ($cols | map(map(who))), column: $col,
             row: first(range($cols[$col] | length) as $r | select($cols[$col][$r].address == $a) | $r),
             width: (if ($cols | length) > 1
               then ($me.size[0] + $il + $ir + 2 * $border) / ($area[2] - $ol - $or) * 1000 | round / 1000 | [[., 1] | min, 0.1] | max
               else null end) }
       elif $layout == "dwindle" then
-        { layout: "dwindle", workspace: $ws, box: ($me | box), others: [$tiled[] | select(.address != $a) | who + { box: box }] }
-      else { layout: $layout, workspace: $ws } end' 2>/dev/null || echo null
+        { layout: "dwindle", workspace: $ws, monitor: $monitor, box: ($me | box), others: [$tiled[] | select(.address != $a) | who + { box: box }] }
+      else { layout: $layout, workspace: $ws, monitor: $monitor } end' 2>/dev/null || echo null
 }
 
 # Named and "unset", so if the window has gone meanwhile no other window is toggled instead.
@@ -452,6 +453,14 @@ leave_fullscreen() {
   case $fullscreen in
   2 | 3) hypr_dispatch "hl.dsp.window.fullscreen({ mode = \"fullscreen\", action = \"unset\", window = \"$window\" })" fullscreen 0 ;;&
   1 | 3) hypr_dispatch "hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"unset\", window = \"$window\" })" fullscreen 1 ;;
+  esac
+}
+
+# Maximized (1) or fullscreen again.
+enter_fullscreen() {
+  case $1 in
+  1) hypr_dispatch "hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"set\", window = \"$window\" })" fullscreen 1 ;;
+  2 | 3) hypr_dispatch "hl.dsp.window.fullscreen({ mode = \"fullscreen\", action = \"set\", window = \"$window\" })" fullscreen 0 ;;
   esac
 }
 
@@ -478,7 +487,10 @@ if [[ -n $on_monitor ]]; then
     [[ -n $from ]] || from=$(jq -c '[.at[0], .at[1], .size[0], .size[1]]' <<<"$client")
     # Where it sat in the tiling is on the screen it leaves.
     if [[ $floating != true ]]; then tiled_spot=$(tiled_snapshot) || tiled_spot=null; fi
-    send_to "$there"
+    if ! send_to "$there"; then
+      [[ -z $was_fullscreen ]] || enter_fullscreen "$was_fullscreen"
+      exit 1
+    fi
     locate
     [[ $monitor_name == "$on_monitor" ]] || { echo "omasizer: the window did not reach $on_monitor" >&2; exit 1; }
   fi
@@ -732,7 +744,7 @@ reflow_defs="$geometry"'
        else first($zones[] | select(sits(frame(.; $wbar); $box))) // null end) as $sits
     # Once the user has chosen, only a chosen window keeps its zone.
     | (if $chosen != null and (.address | IN($chosen[]) | not) then null else $sits end) as $here
-    | select($here != null or $placed != null or tagged("omarchy-mode-floated"))
+    | select($sits != null or $placed != null or tagged("omarchy-mode-floated"))
     | { address, here: $here, sits: $sits,
         rect: [($box[0] - $area[0]) / $area[2], ($box[1] - $area[1]) / $area[3], $box[2] / $area[2], $box[3] / $area[3]] }];
   # The zones this window leaves, and of those the free ones: no window kept in this layout is in them.
@@ -983,8 +995,9 @@ if [[ $mode == restore ]]; then
   read -r there there_monitor remade < <(jq -rn --argjson on "$monitor" --argjson box "[$x, $y, $width, $height]" --argjson note "$restore" \
     --argjson monitors "$(hyprctl monitors -j)" --argjson workspaces "$(hyprctl workspaces -j)" '
     ($box[0] + $box[2] / 2) as $mx | ($box[1] + $box[3] / 2) as $my
-    | first($monitors[] | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end) as $px
-        | select($mx >= .x and $mx < .x + $px[0] / .scale and $my >= .y and $my < .y + $px[1] / .scale)) as $m
+    # The note of a tiled window names its screen: a scrolling column can lie past the edge, over another one.
+    | first(($monitors[] | select(.name == ($note.tiled | .monitor?))), ($monitors[] | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end) as $px
+        | select($mx >= .x and $mx < .x + $px[0] / .scale and $my >= .y and $my < .y + $px[1] / .scale))) as $m
     | select($m.id != $on)
     | ($note.workspace | if type == "number" and . >= 1 then . else null end) as $ws
     | (first($workspaces[] | select(.id == $ws)) // null) as $live
@@ -1018,10 +1031,7 @@ if [[ $mode == restore ]]; then
   else
     tile_back "$(jq -c '.tiled // null' <<<"$restore")"
   fi
-  case $was_fullscreen in
-  1) hypr_dispatch "hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"set\", window = \"$window\" })" fullscreen 1 ;;
-  2 | 3) hypr_dispatch "hl.dsp.window.fullscreen({ mode = \"fullscreen\", action = \"set\", window = \"$window\" })" fullscreen 0 ;;
-  esac
+  enter_fullscreen "$was_fullscreen"
   # Back where it started: nothing left to restore, and no layout to keep to.
   remember "$places" null
   remember "$memory" null
