@@ -52,7 +52,8 @@
 # --assist is the menu asking to choose which windows go where: which window goes in each
 # zone of the layout this window leaves, whoever is in it now. "always" asks whenever there
 # is such a zone and a window that could follow, "crowded" only when more windows could follow
-# than there are such zones. Asking, it places the window alone, moves no other, and prints
+# than there are such zones. Asking, it places the window, moves no other but the one it swaps
+# zones with (when swapping is on), and prints
 # the choice to make as one line of JSON: the layout's zones as boxes on the screen, the ones
 # to fill in order, and the windows that could go there, most recently focused first, each
 # with the zone of the layout it is in now, if any. With --minimized the windows minimized
@@ -60,6 +61,8 @@
 # follow. Not asking, it does what it would without --assist.
 # --from gives where a window dragged to the snap bar was before the drag, as x,y,width,height in
 # logical pixels: the place it leaves, for the swap and as the place to restore it to.
+# --monitor names the screen whose snap bar the window was dropped on: a window Hyprland still
+# counts on another screen goes to the workspace shown there first.
 # --alone places one window the user chose: it swaps, reflows and focuses nothing, and raises
 # the window so it shows in its zone; a minimized one comes back from the dock first.
 # --reflow reflows as if the setting were on. After the choosing, --chosen names the windows
@@ -98,7 +101,7 @@ fi
 usage() {
   echo "Usage: omasizer <width> <height> [window-address]" >&2
   echo "       omasizer [--layout <zones-json>] --zone <x> <y> <width> <height> [window-address]" >&2
-  echo "       omasizer [--from <x,y,width,height>] [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json>]] --layout <zones-json> --span <first> <last> [window-address]" >&2
+  echo "       omasizer [--from <x,y,width,height>] [--monitor <name>] [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json>]] --layout <zones-json> --span <first> <last> [window-address]" >&2
   echo "       omasizer --move <left|right|up|down> <layouts-json> [window-address]" >&2
   echo "       omasizer --grow <left|right|up|down> <layouts-json> [window-address]" >&2
   echo "       omasizer --restore [window-address]" >&2
@@ -159,6 +162,12 @@ if [[ ${1:-} == --from ]]; then
   from="[$2]"
   shift 2
 fi
+on_monitor=""
+if [[ ${1:-} == --monitor ]]; then
+  [[ ${2:-} =~ ^[A-Za-z0-9_.:-]+$ ]] || usage
+  on_monitor=$2
+  shift 2
+fi
 
 # At most one of these, and only with --layout and --span.
 assist="" assist_minimized="" alone="" force_reflow="" chosen="null"
@@ -181,7 +190,7 @@ case ${1:-} in
   fi
   ;;
 esac
-[[ -z $from$assist$alone$force_reflow || (${1:-} == --layout && ${3:-} == --span) ]] || usage
+[[ -z $from$on_monitor$assist$alone$force_reflow || (${1:-} == --layout && ${3:-} == --span) ]] || usage
 
 layout="" span="" trail=""
 if [[ ${1:-} == --layout ]]; then
@@ -307,12 +316,28 @@ fi
 # minimized from, as the dock brings it back: silently, without following it there. Read again,
 # it is on that workspace's monitor.
 if [[ -n $alone && $(jq -r '.workspace.name // ""' <<<"$client") == special:minimized ]]; then
-  from=$(jq -r 'first(.tags[]? | capture("^omarchy-minimized-from-(?<ws>[0-9]+)\\*?$").ws) // empty' <<<"$client")
-  [[ $from =~ ^[0-9]+$ ]] || { echo "omasizer: no workspace to bring the window back to" >&2; exit 1; }
-  hyprctl dispatch "hl.dsp.window.move({ window = \"address:$address\", workspace = \"$from\", follow = false })" >/dev/null 2>&1 \
-    || hyprctl dispatch movetoworkspacesilent "$from,address:$address" >/dev/null
+  home=$(jq -r 'first(.tags[]? | capture("^omarchy-minimized-from-(?<ws>[0-9]+)\\*?$").ws) // empty' <<<"$client")
+  [[ $home =~ ^[0-9]+$ ]] || { echo "omasizer: no workspace to bring the window back to" >&2; exit 1; }
+  hyprctl dispatch "hl.dsp.window.move({ window = \"address:$address\", workspace = \"$home\", follow = false })" >/dev/null 2>&1 \
+    || hyprctl dispatch movetoworkspacesilent "$home,address:$address" >/dev/null
   client=$(hyprctl clients -j | jq -c --arg a "$address" 'first(.[] | select(.address == $a)) // empty')
   [[ -n $client ]] || { echo "omasizer: no window to resize" >&2; exit 1; }
+fi
+
+# Dropped on another screen's snap bar than the one it is on: it goes there first, to the workspace
+# shown. While it is dragged, Hyprland keeps a window on the screen its middle is on.
+if [[ -n $on_monitor ]]; then
+  there=$(hyprctl monitors -j | jq -r --arg name "$on_monitor" --argjson on "$(jq '.monitor' <<<"$client")" '
+    first(.[] | select(.name == $name and .id != $on) | .activeWorkspace.id | select(type == "number" and . >= 1)) // empty') || there=""
+  if [[ $there =~ ^[0-9]+$ ]]; then
+    address=$(jq -r .address <<<"$client")
+    [[ $address =~ ^0x[0-9a-f]+$ ]] || { echo "omasizer: unexpected window address" >&2; exit 1; }
+    [[ -n $from ]] || from=$(jq -c '[.at[0], .at[1], .size[0], .size[1]]' <<<"$client")
+    hyprctl dispatch "hl.dsp.window.move({ window = \"address:$address\", workspace = \"$there\", follow = false })" >/dev/null 2>&1 \
+      || hyprctl dispatch movetoworkspacesilent "$there,address:$address" >/dev/null
+    client=$(hyprctl clients -j | jq -c --arg a "$address" 'first(.[] | select(.address == $a)) // empty')
+    [[ -n $client ]] || { echo "omasizer: no window to resize" >&2; exit 1; }
+  fi
 fi
 
 shell_config=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json
@@ -906,6 +931,13 @@ esac
 if [[ $mode == restore ]]; then
   # A window that was tiled goes back into the tiling, which places it; else it takes its old box.
   if [[ $was_floating == true ]]; then
+    # Its old place is on another screen: it goes back to that one, to the workspace shown there.
+    there=$(hyprctl monitors -j | jq -r --argjson on "$monitor" --argjson box "[$x, $y, $width, $height]" '
+      ($box[0] + $box[2] / 2) as $mx | ($box[1] + $box[3] / 2) as $my
+      | first(.[] | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end) as $px
+          | select($mx >= .x and $mx < .x + $px[0] / .scale and $my >= .y and $my < .y + $px[1] / .scale)
+          | select(.id != $on) | .activeWorkspace.id | select(type == "number" and . >= 1)) // empty') || there=""
+    [[ ! $there =~ ^[0-9]+$ ]] || hypr_dispatch "hl.dsp.window.move({ window = \"$window\", workspace = \"$there\", follow = false })" movetoworkspacesilent "$there,$window"
     [[ $floating == true ]] || hypr_dispatch "hl.dsp.window.float({ window = \"$window\", action = \"enable\" })" setfloating "$window"
     hypr_dispatch "hl.dsp.window.resize({ window = \"$window\", x = $width, y = $height })" resizewindowpixel exact "$width" "$height,$window"
     hypr_dispatch "hl.dsp.window.move({ window = \"$window\", x = $x, y = $y })" movewindowpixel exact "$x" "$y,$window"

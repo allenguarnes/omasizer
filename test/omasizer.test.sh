@@ -14,7 +14,7 @@ case "$1 $2" in
 "clients -j") [[ -n ${CLIENTS:-} ]] && echo "$CLIENTS" || echo '[{"address":"0xdef","stableId":"18000020","floating":false,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":[5,5],"size":[800,600],"tags":[]}]' ;;
 "workspaces -j") echo "${WORKSPACES:-[]}" ;;
 "getoption scrolling:direction") echo '{"str":"right"}' ;;
-"monitors -j") echo '[{"id":0,"x":0,"y":0,"width":3200,"height":2000,"scale":1.6666666,"transform":0,"reserved":[0,26,0,0]}]' ;;
+"monitors -j") [[ -n ${MONITORS:-} ]] && echo "$MONITORS" || echo '[{"id":0,"x":0,"y":0,"width":3200,"height":2000,"scale":1.6666666,"transform":0,"reserved":[0,26,0,0]}]' ;;
 "getoption general:gaps_out") echo '{"css":"10 10 10 10"}' ;;
 "getoption general:gaps_in") echo '{"css":"5 5 5 5"}' ;;
 "getoption general:border_size") echo '{"int":2}' ;;
@@ -436,6 +436,33 @@ got=$(AT=12,68 SIZE=941,1120 plan --assist crowded --minimized --layout "$thirds
 # A minimized window chosen for a zone comes back to the workspace it was minimized from first.
 expect_moved $'0x555 resize 941,1120\n0x555 move 967,68\n0x555 raise' --alone --layout "$halves" --span 1 1 0x555
 [[ $(head -1 "$LOG") == 'hl.dsp.window.move({ window = "address:0x555", workspace = "1", follow = false })' ]] || { echo "not brought back: $(head -1 "$LOG")" >&2; exit 1; }
+# Its note holds where it was, for Restore, and its layout is remembered; also over a note made before.
+minimized_notes() { jq -c '."0x555" | [.box, .placed]' "$tmp/omasizer-restore.json"; jq -c '."0x555".span' "$tmp/omasizer-layouts.json"; }
+rm -f "$tmp/omasizer-restore.json" "$tmp/omasizer-layouts.json"
+run --alone --layout "$halves" --span 1 1 0x555 >/dev/null
+[[ $(minimized_notes) == $'[[300,300,500,400],[300,300,500,400]]\n[1,1]' ]] || { echo "minimized notes: $(minimized_notes)" >&2; exit 1; }
+rm -f "$tmp/omasizer-layouts.json"
+run --alone --layout "$halves" --span 1 1 0x555 >/dev/null
+[[ $(minimized_notes) == $'[[300,300,500,400],[300,300,500,400]]\n[1,1]' ]] || { echo "minimized notes, noted before: $(minimized_notes)" >&2; exit 1; }
+# --monitor: dropped on another screen's snap bar, the window goes to the workspace shown there first;
+# on its own screen, or one that isn't there, it stays.
+export MONITORS='[{"id":0,"name":"DP-1","x":0,"y":0,"width":3200,"height":2000,"scale":1.6666666,"transform":0,"reserved":[0,26,0,0],"activeWorkspace":{"id":1}},{"id":1,"name":"DP-2","x":1920,"y":0,"width":1920,"height":1080,"scale":1,"transform":0,"reserved":[0,26,0,0],"activeWorkspace":{"id":4}}]'
+sent() { "$root/bin/omasizer" "$@" >/dev/null; grep -c 'workspace = "4"' "$LOG" || true; }
+: >"$LOG"; [[ $(sent --from 12,68,941,538 --monitor DP-2 --layout "$halves" --span 0 0 0xdef) == 1 ]] || { echo "not sent to the other screen" >&2; exit 1; }
+[[ $(jq -c '."0xdef".box' "$tmp/omasizer-restore.json") == '[12,68,941,538]' ]] || { echo "sent to the other screen, noted $(jq -c '."0xdef".box' "$tmp/omasizer-restore.json")" >&2; exit 1; }
+: >"$LOG"; [[ $(sent --monitor DP-1 --layout "$halves" --span 0 0 0xdef) == 0 ]] || { echo "sent off its own screen" >&2; exit 1; }
+: >"$LOG"; [[ $(sent --monitor DP-9 --layout "$halves" --span 0 0 0xdef) == 0 ]] || { echo "sent to no screen" >&2; exit 1; }
+# Restored, a window goes back to the screen its old place is on; on that screen already, it stays on its workspace.
+restored() { "$root/bin/omasizer" --restore 0xdef; grep -c 'workspace = "'"$1"'"' "$LOG" || true; }
+saved_clients=$CLIENTS
+export CLIENTS="[$(win 0xdef 2000 300 500 400 | jq -c '.monitor = 1 | .workspace.id = 4')]"
+back() { echo '{"0xdef":{"box":['"$1"',500,400],"floating":true,"fullscreen":0,"stableId":"'"$(jq -r '.[0].stableId' <<<"$CLIENTS")"'","placed":[2000,300,500,400]}}' >"$tmp/omasizer-restore.json"; }
+back 100,100; : >"$LOG"; [[ $(restored 1) == 1 ]] || { echo "not restored to its old screen" >&2; exit 1; }
+back 2500,100; : >"$LOG"; [[ $(restored '[0-9]*') == 0 ]] || { echo "restored off its own screen" >&2; exit 1; }
+CLIENTS=$saved_clients
+"$root/bin/omasizer" --monitor 'DP 1' --layout "$halves" --span 0 0 >/dev/null 2>&1 && { echo "a bad screen name was taken" >&2; exit 1; }
+"$root/bin/omasizer" --monitor DP-1 800 600 >/dev/null 2>&1 && { echo "--monitor was taken without a layout" >&2; exit 1; }
+unset MONITORS
 # Only one of them, and only with a layout and a span; --minimized only right after --assist's choice.
 for args in "--assist sometimes --layout $halves --span 0 0" "--alone --zone 0 0 0.5 1" "--reflow 800 600" "--alone --assist always --layout $halves --span 0 0" \
   "--minimized --layout $halves --span 0 0" "--alone --minimized --layout $halves --span 0 0" "--assist --minimized always --layout $halves --span 0 0" \
