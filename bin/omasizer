@@ -750,7 +750,7 @@ reflow_defs="$geometry"'
     # Once the user has chosen, only a chosen window keeps its zone, also one too big to fit it.
     | (if $chosen == null then $sits elif .address | IN($chosen[]) | not then null
        elif $noted != null and $memo.zones == $zones then $noted else $sits end) as $here
-    | select($sits != null or $placed != null or tagged("omarchy-mode-floated"))
+    | select($here != null or $sits != null or $placed != null or tagged("omarchy-mode-floated"))
     | { address, here: $here, sits: $sits,
         rect: [($box[0] - $area[0]) / $area[2], ($box[1] - $area[1]) / $area[3], $box[2] / $area[2], $box[3] / $area[3]] }];
   # The zones this window leaves, and of those the free ones: no window kept in this layout is in them.
@@ -1008,7 +1008,9 @@ if [[ $mode == restore ]]; then
     | ($note.workspace | if type == "number" and . >= 1 then . else null end) as $ws
     | (first($workspaces[] | select(.id == $ws)) // null) as $live
     | if $ws != null and ($live == null or $live.monitor == $m.name) then "\($ws) \($m.name) \($live == null)"
-      else $m.activeWorkspace.id | select(type == "number" and . >= 1) | "\(.) \($m.name) false" end') || there=""
+      else $m.activeWorkspace.id | if type == "number" and . >= 1 then "\(.) \($m.name) false" else "none" end end') || there=""
+  # That screen shows a named workspace, which this can't send a window to: it keeps its note for later.
+  [[ $there != none ]] || { echo "omasizer: no workspace to send the window back to on its screen" >&2; exit 1; }
   if [[ $there =~ ^[0-9]+$ ]]; then
     send_to "$there"
     if [[ $remade == true && $there_monitor =~ ^[A-Za-z0-9_.:-]+$ ]]; then

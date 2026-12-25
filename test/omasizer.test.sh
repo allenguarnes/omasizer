@@ -410,6 +410,10 @@ echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note
 echo '{"plugins":[{"id":"omasizer","overflow":"minimize"}]}' >"$tmp/omarchy/shell.json"
 CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120),$(win 0x123 967 68 980 1120 1 floated)]" AT=12,68 SIZE=941,1120 \
   expect_moved $'0xdef minimize\n0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --reflow --chosen '["0x123"]' --layout "$halves" --span 0 0
+# Also one the floating mode didn't float.
+echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note 0xdef "$halves" 1),$(note 0x123 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120),$(win 0x123 967 68 980 1120)]" AT=12,68 SIZE=941,1120 \
+  expect_moved $'0xdef minimize\n0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --reflow --chosen '["0x123"]' --layout "$halves" --span 0 0
 # Also one that was offered for sitting in a zone, though OmaSizer never placed it.
 echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note 0x123 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
 echo '{"plugins":[{"id":"omasizer","overflow":"minimize"}]}' >"$tmp/omarchy/shell.json"
@@ -526,6 +530,11 @@ rm -f "$tmp/omasizer-restore.json"; "$root/bin/omasizer" --layout "$halves" --sp
 export CLIENTS="$(jq -c '.[0].floating = true' <<<"$CLIENTS")"
 : >"$LOG"; "$root/bin/omasizer" --restore 0xdef >/dev/null
 grep -q 'float.*disable' "$LOG" && ! grep -q 'workspace = ' "$LOG" || { echo "a named workspace's window left its screen: $(cat "$LOG")" >&2; exit 1; }
+# From another screen, with its own still showing the named workspace, it can't go back: it stays, with its note.
+export CLIENTS="$(jq -c '.[0] |= (.monitor = 1 | .workspace = { id: 4, name: "4" })' <<<"$CLIENTS")"
+echo '{"0xdef":{"box":[2050,50,900,1100],"workspace":-1337,"floating":false,"fullscreen":0,"stableId":"sid0xdef","placed":[1,1,1,1],"tiled":{"layout":null,"workspace":-1337,"monitor":"DP-1"}}}' >"$tmp/omasizer-restore.json"
+: >"$LOG"; MONITORS="$(jq -c '.[0].activeWorkspace.id = -1337' <<<"$MONITORS")" "$root/bin/omasizer" --restore 0xdef >/dev/null 2>&1 && { echo "restored to a named workspace" >&2; exit 1; }
+[[ ! -s $LOG && $(jq -c '."0xdef".tiled.monitor' "$tmp/omasizer-restore.json") == '"DP-1"' ]] || { echo "restored on the wrong screen: $(cat "$LOG" "$tmp/omasizer-restore.json")" >&2; exit 1; }
 # Maximized, it leaves that before it changes screens, and its note says it was maximized.
 export CLIENTS="$(jq -c '.[0].fullscreen = 1' <<<"$saved")"
 rm -f "$tmp/omasizer-restore.json"; : >"$LOG"; "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null
