@@ -420,7 +420,11 @@ tiled_on() {
 tiled_snapshot() {
   local ws layout direction
   ws=$(jq '.workspace.id // 0' <<<"$client")
-  [[ $ws =~ ^[0-9]+$ ]] && (( ws >= 1 )) || { echo null; return; }
+  # On a named workspace only its screen is noted: Restore tiles the window there.
+  if [[ ! $ws =~ ^[1-9][0-9]*$ ]]; then
+    jq -cn --argjson ws "$ws" --arg monitor "$monitor_name" '{ layout: null, workspace: $ws, monitor: $monitor }' 2>/dev/null || echo null
+    return
+  fi
   layout=$(hyprctl workspaces -j | jq -r --argjson ws "$ws" 'first(.[] | select(.id == $ws) | .tiledLayout // "") // ""') || layout=""
   direction=$(hyprctl getoption scrolling:direction -j 2>/dev/null | jq -r '.str // "right"') || direction=right
   tiled_on "$ws" | jq -c --arg a "$address" --argjson ws "$ws" --arg layout "$layout" --arg direction "$direction" \
@@ -487,12 +491,12 @@ if [[ -n $on_monitor ]]; then
     [[ -n $from ]] || from=$(jq -c '[.at[0], .at[1], .size[0], .size[1]]' <<<"$client")
     # Where it sat in the tiling is on the screen it leaves.
     if [[ $floating != true ]]; then tiled_spot=$(tiled_snapshot) || tiled_spot=null; fi
-    if ! send_to "$there"; then
+    if send_to "$there"; then locate; fi
+    if [[ $monitor_name != "$on_monitor" ]]; then
+      echo "omasizer: the window did not reach $on_monitor" >&2
       [[ -z $was_fullscreen ]] || enter_fullscreen "$was_fullscreen"
       exit 1
     fi
-    locate
-    [[ $monitor_name == "$on_monitor" ]] || { echo "omasizer: the window did not reach $on_monitor" >&2; exit 1; }
   fi
 fi
 
@@ -739,11 +743,13 @@ reflow_defs="$geometry"'
     | ($memories[.address] | remembered($w.stableId | tostring)) as $memo
     | (if $memo != null and ($memo.zones | valid_layout) and ($memo.span | type) == "array" and ($memo.span | length) == 2
          and all($memo.span[]; type == "number" and . == floor and . >= 0 and . < ($memo.zones | length))
-       then span_zone($memo.zones; $memo.span) | (if sits(frame(.; $wbar); $box) then . else null end) else null end) as $placed
+       then span_zone($memo.zones; $memo.span) else null end) as $noted
+    | (if $noted != null and sits(frame($noted; $wbar); $box) then $noted else null end) as $placed
     | (if $placed != null and $memo.zones == $zones then $placed
        else first($zones[] | select(sits(frame(.; $wbar); $box))) // null end) as $sits
-    # Once the user has chosen, only a chosen window keeps its zone.
-    | (if $chosen != null and (.address | IN($chosen[]) | not) then null else $sits end) as $here
+    # Once the user has chosen, only a chosen window keeps its zone, also one too big to fit it.
+    | (if $chosen == null then $sits elif .address | IN($chosen[]) | not then null
+       elif $noted != null and $memo.zones == $zones then $noted else $sits end) as $here
     | select($sits != null or $placed != null or tagged("omarchy-mode-floated"))
     | { address, here: $here, sits: $sits,
         rect: [($box[0] - $area[0]) / $area[2], ($box[1] - $area[1]) / $area[3], $box[2] / $area[2], $box[3] / $area[3]] }];

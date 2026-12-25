@@ -29,7 +29,7 @@ Omarchy 4.5's floating workspaces give every window a titlebar and the freedom t
 ## Requirements
 
 - Omarchy 4.5 or later.
-- The right-click menu works on floating windows, and on the border of a tiled window. The titlebar right-click needs Omarchy's titlebars: since Omarchy 4.6 every floating window has one, on any workspace.
+- The right-click menu works on floating windows, and on the border of a tiled window. The titlebar right-click needs Omarchy's titlebars: since Omarchy 4.6 floating windows have one on any workspace, except apps that draw their own frame. OmaSizer can't tell those apart, so it leaves room for a titlebar above them too.
 - The keyboard shortcut works on any window. A tiled window is floated before it's resized or moved into a zone.
 - Uses `bash`, `jq`, `timeout`, `flock` and Hyprland's `hyprctl`, which come with Omarchy. Nothing else needs to be installed, and nothing runs with elevated privileges.
 

@@ -41,6 +41,8 @@ Item {
   property int windowHeight: 0
   // The window Restore acts on, and where it was before OmaSizer moved it, or null.
   property string restoreAddress: ""
+  // The window focused when the menu opened, or "": the one placed when none was right-clicked.
+  property string focusedAddress: ""
   property var restorePlace: null
   // How many windows on that window's workspace OmaSizer moved and noted, for Restore workspace.
   property int restoreCount: 0
@@ -190,6 +192,7 @@ Item {
     var active = Hyprland.activeToplevel ? String(Hyprland.activeToplevel.address || "") : ""
     if (active && active.indexOf("0x") !== 0) active = "0x" + active
     root.restoreAddress = root.address || (/^0x[0-9a-f]+$/.test(active) ? active : "")
+    root.focusedAddress = Presets.focusedAddress(Hyprland.activeToplevel, Hyprland.focusedWorkspace)
     root.restorePlace = null
     root.restoreCount = 0
     if (root.restoreAddress) {
@@ -266,7 +269,7 @@ Item {
     var command = [root.pluginDir + "bin/omasizer", "--assist", mode]
     if (minimized) command.push("--minimized")
     command = command.concat(["--layout", JSON.stringify(zones), "--span", String(first), String(last)])
-    if (root.address) command.push(root.address)
+    if (root.address || root.focusedAddress) command.push(root.address || root.focusedAddress)
     root.assistLayout = zones
     root.assistSpan = [first, last]
     root.assistTag = "assist-" + Date.now() + "-" + Math.floor(Math.random() * 1e6)

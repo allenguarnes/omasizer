@@ -12,7 +12,7 @@ cat >"$tmp/hyprctl" <<'STUB'
 case "$1 $2" in
 "activewindow -j") echo '{"address":"0xabc","stableId":"'"${SID:-18000012}"'","floating":true,"fullscreen":'"${FS:-0}"',"monitor":0,"workspace":{"id":1},"at":['"${AT:-300,200}"'],"size":['"${SIZE:-800,600}"'],"tags":["omarchy-floating-workspace","terminal*"]}' ;;
 # A window sent to a workspace since the log was last emptied is there, unless STUCK is set.
-"clients -j") { [[ -n ${CLIENTS:-} ]] && echo "$CLIENTS" || echo '[{"address":"0xdef","stableId":"18000020","floating":false,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":[5,5],"size":[800,600],"tags":[]}]'; } | jq -c --argjson monitors "${MONITORS:-[]}" \
+"clients -j") { [[ -n ${CLIENTS:-} ]] && echo "$CLIENTS" || echo '[{"address":"0xdef","stableId":"18000020","floating":false,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":[5,5],"size":[800,600],"tags":[]}]'; } | jq -c --argjson monitors "$([[ -n ${MOVED:-} ]] && cat "$MOVED" || echo "${MONITORS:-[]}")" \
   --arg moves "$([[ -n ${STUCK:-} ]] || sed -nE 's/^hl.dsp.window.move\(\{ window = "address:(0x[0-9a-f]+)", workspace = "([0-9]+)".*/\1 \2/p' "$LOG" 2>/dev/null)" '
   reduce ($moves | splits("\n") | select(. != "") | split(" ")) as [$a, $ws] (.; map(if .address != $a then . else
     .workspace = { id: ($ws | tonumber), name: $ws } | .monitor = (first($monitors[] | select(.activeWorkspace.id == ($ws | tonumber)) | .id) // .monitor) end))' ;;
@@ -405,6 +405,11 @@ echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note
 echo '{"plugins":[{"id":"omasizer","overflow":"minimize"}]}' >"$tmp/omarchy/shell.json"
 AT=12,68 SIZE=941,1120 expect_moved $'0xdef minimize\n0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --reflow --chosen '["0x123"]' --layout "$halves" --span 0 0
 rm "$tmp/omarchy/shell.json"
+# A chosen window too big for its zone keeps it all the same.
+echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note 0xdef "$halves" 1),$(note 0x123 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+echo '{"plugins":[{"id":"omasizer","overflow":"minimize"}]}' >"$tmp/omarchy/shell.json"
+CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120),$(win 0x123 967 68 980 1120 1 floated)]" AT=12,68 SIZE=941,1120 \
+  expect_moved $'0xdef minimize\n0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --reflow --chosen '["0x123"]' --layout "$halves" --span 0 0
 # Also one that was offered for sitting in a zone, though OmaSizer never placed it.
 echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note 0x123 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
 echo '{"plugins":[{"id":"omasizer","overflow":"minimize"}]}' >"$tmp/omarchy/shell.json"
@@ -515,6 +520,12 @@ WORKSPACES='[{"id":1,"monitor":"DP-1","tiledLayout":"scrolling"},{"id":4,"monito
 export CLIENTS="$(jq -c '.[0].floating = true' <<<"$CLIENTS")"
 WORKSPACES='[{"id":1,"monitor":"DP-1","tiledLayout":"scrolling"},{"id":4,"monitor":"DP-2","tiledLayout":"scrolling"}]' "$root/bin/omasizer" --restore 0xdef >/dev/null
 grep -q 'float.*disable' "$LOG" && ! grep -q 'workspace = ' "$LOG" || { echo "a scrolling window left its screen: $(cat "$LOG")" >&2; exit 1; }
+# Also on a named workspace.
+export CLIENTS="$(jq -c '.[0] |= (.floating = false | .monitor = 0 | .workspace = { id: -1337, name: "mail" })' <<<"$saved")"
+rm -f "$tmp/omasizer-restore.json"; "$root/bin/omasizer" --layout "$halves" --span 0 0 0xdef >/dev/null
+export CLIENTS="$(jq -c '.[0].floating = true' <<<"$CLIENTS")"
+: >"$LOG"; "$root/bin/omasizer" --restore 0xdef >/dev/null
+grep -q 'float.*disable' "$LOG" && ! grep -q 'workspace = ' "$LOG" || { echo "a named workspace's window left its screen: $(cat "$LOG")" >&2; exit 1; }
 # Maximized, it leaves that before it changes screens, and its note says it was maximized.
 export CLIENTS="$(jq -c '.[0].fullscreen = 1' <<<"$saved")"
 rm -f "$tmp/omasizer-restore.json"; : >"$LOG"; "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null
@@ -523,6 +534,10 @@ rm -f "$tmp/omasizer-restore.json"; : >"$LOG"; "$root/bin/omasizer" --monitor DP
 # When it doesn't get there, it is maximized again where it is.
 : >"$LOG"; STUCK=1 "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null 2>&1 && { echo "a stuck maximized window was a success" >&2; exit 1; }
 [[ $(tail -1 "$LOG") == *'mode = "maximized", action = "set"'* ]] || { echo "not maximized again: $(cat "$LOG")" >&2; exit 1; }
+# Nor when the workspace has moved to another screen meanwhile.
+cat >"$tmp/moved" <<<"$(jq -c '.[0] |= (.activeWorkspace.id = 5)' <<<"$MONITORS")"
+: >"$LOG"; MOVED="$tmp/moved" "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null 2>&1 && { echo "a workspace on another screen was a success" >&2; exit 1; }
+[[ $(tail -1 "$LOG") == *'mode = "maximized", action = "set"'* ]] || { echo "not maximized again off its screen: $(cat "$LOG")" >&2; exit 1; }
 CLIENTS=$saved_clients
 "$root/bin/omasizer" --monitor 'DP 1' --layout "$halves" --span 0 0 >/dev/null 2>&1 && { echo "a bad screen name was taken" >&2; exit 1; }
 "$root/bin/omasizer" --monitor DP-1 800 600 >/dev/null 2>&1 && { echo "--monitor was taken without a layout" >&2; exit 1; }

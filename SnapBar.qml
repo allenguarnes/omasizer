@@ -94,14 +94,6 @@ Scope {
     if (root.dragOpen) root.picked = root.pick(point.x, point.y)
   }
 
-  // The focused window at the click, by address: the command can wait behind others, and the focus
-  // move on. "" when it isn't on the workspace shown, for the script to ask Hyprland.
-  function focusedAddress() {
-    var window = Hyprland.activeToplevel
-    var address = window ? String(window.address || "").replace(/^0x/, "") : ""
-    return /^[0-9a-f]+$/.test(address) && window.workspace && window.workspace === Hyprland.focusedWorkspace ? "0x" + address : ""
-  }
-
   // The zone at a point of this screen, { layout, zone }, or null.
   function pick(x, y) {
     if (!root.expanded) return null
@@ -225,7 +217,7 @@ Scope {
         if (!hit || !root.service) return
         root.hoverOpen = false
         root.picked = null
-        root.service.place(hit.layout, hit.zone, root.focusedAddress(), root.screenName, false)
+        root.service.place(hit.layout, hit.zone, Presets.focusedAddress(Hyprland.activeToplevel, Hyprland.focusedWorkspace), root.screenName, false)
       }
     }
   }

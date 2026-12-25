@@ -38,6 +38,13 @@ function menuColumns(count) {
   return empty(5) < empty(4) ? 5 : 4
 }
 
+// The focused window's address, for a command that can wait behind others while the focus moves
+// on. "" when it isn't on the workspace shown (or none is), for the script to ask Hyprland.
+function focusedAddress(window, workspace) {
+  var address = window ? String(window.address || "").replace(/^0x/, "") : ""
+  return /^[0-9a-f]+$/.test(address) && window.workspace && window.workspace === workspace ? "0x" + address : ""
+}
+
 var MAX_LAYOUTS = 20
 var MAX_ZONES = 16
 var MAX_PRESETS = 50

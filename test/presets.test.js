@@ -232,4 +232,12 @@ assert.deepStrictEqual(rowMoves(1, 3, false), [2, 0, 1])
 assert.deepStrictEqual(rowMoves(3, 3, true), [0, 1, 2])           // one row: stays
 assert.strictEqual(ctx.previewRow(0, true, 2, 0), 0)
 
+// The focused window counts only on the workspace shown; its address may come with or without 0x.
+const shownWorkspace = {}
+assert.strictEqual(ctx.focusedAddress({ address: "5a0", workspace: shownWorkspace }, shownWorkspace), "0x5a0")
+assert.strictEqual(ctx.focusedAddress({ address: "0x5a0", workspace: shownWorkspace }, shownWorkspace), "0x5a0")
+assert.strictEqual(ctx.focusedAddress({ address: "5a0", workspace: {} }, shownWorkspace), "")
+assert.strictEqual(ctx.focusedAddress({ address: "5a0", workspace: null }, null), "")
+assert.strictEqual(ctx.focusedAddress(null, shownWorkspace), "")
+
 console.log("ok")
