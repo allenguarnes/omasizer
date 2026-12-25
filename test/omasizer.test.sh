@@ -447,6 +447,13 @@ CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120),$(win 0x123 9
 CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120),$(win 0x123 967 68 941 1120)]" AT=12,68 SIZE=941,1120 \
   expect_moved $'0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --reflow --chosen '["0x123"]' --offered '[["0x123","sid0x123"],["0xdef","1800beef"]]' --layout "$halves" --span 0 0
 rm "$tmp/omarchy/shell.json"
+# On a named workspace, which the dock takes no window from, one left over is stacked instead.
+echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note 0xdef "$halves" 1),$(note 0x123 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+echo '{"plugins":[{"id":"omasizer","overflow":"minimize"}]}' >"$tmp/omarchy/shell.json"
+named=$(jq -c 'map(.workspace = { id: -1337, name: "mail" })' <<<"[$(win 0xabc 12 68 941 1120),$(win 0xdef 300 300 500 400 1 floated),$(win 0x123 967 68 941 1120)]")
+got=$(CLIENTS=$named moved --reflow --chosen '["0x123"]' --offered '[["0x123","sid0x123"],["0xdef","sid0xdef"]]' --layout "$halves" --span 0 0 0xabc)
+[[ $got != *minimize* && $got == *'0xdef resize 941,1120'* ]] || { echo "left over on a named workspace: $got" >&2; exit 1; }
+rm "$tmp/omarchy/shell.json"
 # Nor does the placed window, moved to another zone meanwhile, swap with one that wasn't offered.
 echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note 0x777 "$halves" 0)}" >"$tmp/omasizer-layouts.json"
 CLIENTS="[$(win 0xabc 967 68 941 1120),$(win 0x777 12 68 941 1120)]" AT=967,68 SIZE=941,1120 \
@@ -682,9 +689,22 @@ columns="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x111 18000021 631,38 6
 rm -f "$tmp/omasizer-restore.json"
 CLIENTS=$columns run --zone 0 0 0.5 1 0xdef >/dev/null
 CLIENTS=$columns run --zone 0.5 0 0.5 1 0x222 >/dev/null
-[[ $(jq -c '."0xdef".tiled' "$tmp/omasizer-restore.json") == '{"layout":"scrolling","workspace":1,"monitor":"","columns":[[{"address":"0xdef","stableId":"18000020"}],[{"address":"0x111","stableId":"18000021"},{"address":"0x222","stableId":"18000022"}]],"column":0,"row":0,"width":0.323}' ]] \
+[[ $(jq -c '."0xdef".tiled' "$tmp/omasizer-restore.json") == '{"layout":"scrolling","workspace":1,"monitor":"","columns":[[{"address":"0xdef","stableId":"18000020","width":0.323}],[{"address":"0x111","stableId":"18000021","width":0.323},{"address":"0x222","stableId":"18000022","width":0.323}]],"column":0,"row":0,"width":0.323}' ]] \
   || { echo "scrolling note: $(jq -c '."0xdef"' "$tmp/omasizer-restore.json")" >&2; exit 1; }
 [[ $(jq -c '."0x222".tiled | [.column, .row]' "$tmp/omasizer-restore.json") == '[1,1]' ]] || { echo "shared column note: $(jq -c '."0x222"' "$tmp/omasizer-restore.json")" >&2; exit 1; }
+# The last column fills the screen once the others have left: its width is the one noted as they did.
+rm -f "$tmp/omasizer-restore.json"
+CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x111 18000021 631,38 850,1150)]" run --zone 0 0 0.5 1 0xdef >/dev/null
+CLIENTS="[$(win 0xdef 12 38 941 1150 | jq -c '.stableId = "18000020"'),$(tiled 0x111 18000021 17,38 1886,1150)]" run --zone 0.5 0 0.5 1 0x111 >/dev/null
+[[ $(jq -c '[."0xdef".tiled.width, ."0x111".tiled.width]' "$tmp/omasizer-restore.json") == '[0.323,0.455]' ]] || { echo "last column's width: $(cat "$tmp/omasizer-restore.json")" >&2; exit 1; }
+# Another window at that address has none.
+rm -f "$tmp/omasizer-restore.json"
+CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x111 18000021 631,38 850,1150)]" run --zone 0 0 0.5 1 0xdef >/dev/null
+CLIENTS="[$(win 0xdef 12 38 941 1150 | jq -c '.stableId = "18000020"'),$(tiled 0x111 18000099 17,38 1886,1150)]" run --zone 0.5 0 0.5 1 0x111 >/dev/null
+[[ $(jq -c '."0x111".tiled.width' "$tmp/omasizer-restore.json") == null ]] || { echo "another window's width: $(cat "$tmp/omasizer-restore.json")" >&2; exit 1; }
+rm -f "$tmp/omasizer-restore.json"
+CLIENTS=$columns run --zone 0 0 0.5 1 0xdef >/dev/null
+CLIENTS=$columns run --zone 0.5 0 0.5 1 0x222 >/dev/null
 layout_log() { : >"$LOG"; FLOATS=${TILED-${*: -1}} "$root/bin/omasizer" "$@"; { grep -E 'float|layout|swap' "$LOG" || true; } | sed -E 's/window = "address:0x[a-f0-9]+"(, )?//'; }
 # Back in the tiling it lands after the focused column; here last. It goes left of the column that
 # was on its right, and takes its width back.

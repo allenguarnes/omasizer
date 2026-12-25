@@ -432,7 +432,7 @@ tiled_on() {
 # then fills the screen whatever its width). Dwindle: the window's box and those of the
 # other tiled windows. Any other layout only notes its name, and Restore just tiles the window.
 tiled_snapshot() {
-  local ws layout direction
+  local ws layout direction notes
   ws=$(jq '.workspace.id // 0' <<<"$client")
   # On a named workspace only its screen is noted: Restore tiles the window there.
   if [[ ! $ws =~ ^[1-9][0-9]*$ ]]; then
@@ -441,7 +441,8 @@ tiled_snapshot() {
   fi
   layout=$(hyprctl workspaces -j | jq -r --argjson ws "$ws" 'first(.[] | select(.id == $ws) | .tiledLayout // "") // ""') || layout=""
   direction=$(hyprctl getoption scrolling:direction -j 2>/dev/null | jq -r '.str // "right"') || direction=right
-  tiled_on "$ws" | jq -c --arg a "$address" --argjson ws "$ws" --arg layout "$layout" --arg direction "$direction" \
+  notes=$(jq -c 'if type == "object" then [.[] | objects] | sort_by(-(.seq // 0)) | map(.tiled | objects | select(.layout == "scrolling")) else [] end' "$places" 2>/dev/null) || notes='[]'
+  tiled_on "$ws" | jq -c --arg a "$address" --argjson ws "$ws" --argjson notes "${notes:-[]}" --arg layout "$layout" --arg direction "$direction" \
     --arg monitor "$monitor_name" \
     --arg gaps_in "$(option_numbers general:gaps_in)" --arg gaps_out "$(option_numbers general:gaps_out)" \
     --argjson border "$border_px" --argjson area "[$area_x, $area_y, $area_w, $area_h]" '
@@ -455,11 +456,14 @@ tiled_snapshot() {
         ($tiled | group_by(.at[0]) | sort_by(.[0].at[0]) | map(sort_by(.at[1]))) as $cols
         | first(range($cols | length) as $c | select(any($cols[$c][]; .address == $a)) | $c) as $col
         | ($gaps_in | sides) as [$it, $ir, $ib, $il] | ($gaps_out | sides) as [$ot, $or, $ob, $ol]
-        | { layout: "scrolling", workspace: $ws, monitor: $monitor, columns: ($cols | map(map(who))), column: $col,
+        # A column alone can fill the screen, whatever width it has: then it is the one noted last,
+        # when a window left the columns beside it.
+        | def width: who as $w | if ($cols | length) > 1
+              then (.size[0] + $il + $ir + 2 * $border) / ($area[2] - $ol - $or) * 1000 | round / 1000 | [[., 1] | min, 0.1] | max
+              else first($notes[] | select(.workspace == $ws) | .columns[]?[]? | select({ address, stableId } == $w) | .width | numbers) // null end;
+          { layout: "scrolling", workspace: $ws, monitor: $monitor, columns: ($cols | map(map(who + { width: width }))), column: $col,
             row: first(range($cols[$col] | length) as $r | select($cols[$col][$r].address == $a) | $r),
-            width: (if ($cols | length) > 1
-              then ($me.size[0] + $il + $ir + 2 * $border) / ($area[2] - $ol - $or) * 1000 | round / 1000 | [[., 1] | min, 0.1] | max
-              else null end) }
+            width: ($me | width) }
       elif $layout == "dwindle" then
         { layout: "dwindle", workspace: $ws, monitor: $monitor, area: $area, box: ($me | box), others: [$tiled[] | select(.address != $a) | who + { box: box }] }
       else { layout: $layout, workspace: $ws, monitor: $monitor } end' 2>/dev/null || echo null
@@ -517,6 +521,9 @@ if [[ -n $on_monitor ]]; then
     refullscreen=""
   fi
 fi
+
+# The dock takes no window from a named workspace: there, one with no zone left is stacked.
+[[ $overflow != minimize || $(jq '.workspace.id // 0' <<<"$client") -ge 1 ]] || overflow=stack
 
 frame_args=(
   --argjson area "[$area_x, $area_y, $area_w, $area_h]"
