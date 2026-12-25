@@ -280,28 +280,34 @@ Item {
   // the zones to fill among them, and windows by Hyprland address.
   function validAssist(plan) {
     var address = /^0x[0-9a-f]+$/
+    var stable = /^[0-9a-f]+$/
     return !!plan && typeof plan === "object" && address.test(String(plan.window))
+      && stable.test(String(plan.stableId)) && Number.isInteger(plan.workspace)
       && Array.isArray(plan.zones) && plan.zones.every(function(box) {
         return Array.isArray(box) && box.length === 4 && box.every(function(n) { return typeof n === "number" && isFinite(n) }) && box[2] > 0 && box[3] > 0
       })
       && Array.isArray(plan.free) && plan.free.length > 0 && plan.free.every(function(i) { return Number.isInteger(i) && i >= 0 && i < plan.zones.length })
       && Array.isArray(plan.windows) && plan.windows.length > 0 && plan.windows.every(function(w) {
-        return !!w && address.test(String(w.address)) && (w.zone === null || w.zone === undefined || (Number.isInteger(w.zone) && w.zone >= 0 && w.zone < plan.zones.length))
+        return !!w && address.test(String(w.address)) && stable.test(String(w.stableId)) && (w.zone === null || w.zone === undefined || (Number.isInteger(w.zone) && w.zone >= 0 && w.zone < plan.zones.length))
       })
   }
 
   function offerWhenReady() {
     if (!root.pendingOffer || !panel.targetMonitor) return
     var offer = root.pendingOffer
+    // An overlay that has just opened counts as on the first screen until Hyprland puts it on the
+    // focused one: on another screen than the offer's, it waits for that.
+    var wanted = JSON.parse(offer).monitor
+    if (wanted && panel.targetMonitor.name !== wanted) return
     root.pendingOffer = ""
     offerTimeout.stop()
     if (root.opened && root.view === "assist" && !root.assist) root.startAssist(offer)
   }
 
-  // An overlay that never reaches a screen gives up on the offer.
+  // An overlay that never reaches the offer's screen gives up on it.
   Timer {
     id: offerTimeout
-    interval: 3000
+    interval: 1500
     onTriggered: if (root.pendingOffer) {
       root.pendingOffer = ""
       root.dismiss()
@@ -334,7 +340,7 @@ Item {
     if (!root.assist || !chosen || !root.service) return
     var script = root.pluginDir + "bin/omasizer"
     var zone = String(root.assist.free[root.assistStep])
-    root.service.run([script, "--alone", "--layout", JSON.stringify(root.assistLayout), "--span", zone, zone, chosen.address])
+    root.service.run([script].concat(root.assistExpect(chosen), ["--alone", "--layout", JSON.stringify(root.assistLayout), "--span", zone, zone, chosen.address]))
     root.assistChosen = root.assistChosen.concat([chosen.address])
     root.assistWindows = root.assistWindows.filter(function(w, i) { return i !== index })
     root.assistStep++
@@ -343,9 +349,33 @@ Item {
     hoverGate.reset()
     if (root.assistStep < root.assist.free.length && root.assistWindows.length) return
     if (root.assistWindows.length)
-      root.service.run([script, "--reflow", "--chosen", JSON.stringify(root.assistChosen), "--layout", JSON.stringify(root.assistLayout), "--span",
-        String(root.assistSpan[0]), String(root.assistSpan[1]), root.assist.window])
+      root.service.run([script].concat(root.assistExpect(root.assist), ["--reflow", "--chosen", JSON.stringify(root.assistChosen), "--layout", JSON.stringify(root.assistLayout), "--span",
+        String(root.assistSpan[0]), String(root.assistSpan[1]), root.assist.window]))
     root.dismiss()
+  }
+
+  // What the script checks before it moves a window of the plan: that it is still the same one, on
+  // the same workspace.
+  function assistExpect(window) {
+    return ["--expect", window.stableId + "," + root.assist.workspace]
+  }
+
+  // A window that closes while the user chooses is no longer there to choose; with none left, or
+  // the placed window gone, there is nothing to ask.
+  function assistClosed(address) {
+    if (!root.assist) return
+    var at = root.assistWindows.findIndex(function(w) { return w.address === address })
+    if (at >= 0) root.assistWindows = root.assistWindows.filter(function(w, i) { return i !== at })
+    if (address === root.assist.window || !root.assistWindows.length) root.dismiss()
+    else if (at >= 0 && (at < root.assistPick || root.assistPick >= root.assistWindows.length)) root.assistPick--
+  }
+
+  Connections {
+    target: Hyprland
+    enabled: !!root.assist
+    function onRawEvent(event) {
+      if (event && String(event.name) === "closewindow") root.assistClosed("0x" + String(event.data || "").replace(/^0x/, ""))
+    }
   }
 
   // The window already in the zone to fill comes selected, so Enter keeps it there.

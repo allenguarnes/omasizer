@@ -76,10 +76,17 @@ Item {
   // The settings tab last open, to open again next time, while the shell runs.
   property int settingsTab: 0
 
-  // Where the window being dragged was before: { address, box: [x, y, width, height] }. It stands
+  // Where the window being dragged was before: { address, box: [x, y, width, height, workspace] }. It stands
   // until the hook says the drag is over: a window let go and grabbed again before the pointer
   // moves off it is still on the same drag there, and gets no new start.
   property var dragFrom: null
+
+  // Nothing is dragged any more, as far as is known: the hook that would say so has gone, or the window.
+  function forgetDrag() {
+    root.drag = null
+    root.dragFrom = null
+    root.dragging = ""
+  }
 
   // Hyprland focused the dragged window again near the top of a screen: it was let go there.
   function letGo(address) {
@@ -224,10 +231,7 @@ Item {
       root.settings = next
       root.settingsLoaded = true
       if (changed) root.register()
-      if (!next.snapBar) {
-        root.drag = null
-        root.dragging = ""
-      }
+      if (!next.snapBar) root.forgetDrag()
     }
     onLoadFailed: {
       root.settingsLoaded = true
@@ -380,16 +384,17 @@ Item {
     function onRawEvent(event) {
       if (event && String(event.name) === "configreloaded") {
         root.reloaded = true
+        root.forgetDrag()
         root.register()
         if (!gapsReader.running) gapsReader.running = true
       }
       // The hook's word on a dragged window: "omasizer_drag:away|end:<address>",
       // "omasizer_drag:at|drop:<address>,<x>,<y>,<monitor>", or, with the place the window
-      // leaves, "omasizer_drag:start:<address>,<x>,<y>,<width>,<height>".
+      // leaves, "omasizer_drag:start:<address>,<x>,<y>,<width>,<height>,<workspace>".
       if (event && String(event.name) === "custom") {
-        var began = /^omasizer_drag:start:(0x[0-9a-f]+),(-?[0-9]+),(-?[0-9]+),([0-9]+),([0-9]+)$/.exec(String(event.data || ""))
+        var began = /^omasizer_drag:start:(0x[0-9a-f]+),(-?[0-9]+),(-?[0-9]+),([0-9]+),([0-9]+),([0-9]+)$/.exec(String(event.data || ""))
         if (began && root.settings.snapBar) {
-          root.dragFrom = { address: began[1], box: [Number(began[2]), Number(began[3]), Number(began[4]), Number(began[5])] }
+          root.dragFrom = { address: began[1], box: [Number(began[2]), Number(began[3]), Number(began[4]), Number(began[5]), Number(began[6])] }
           root.dragging = began[1]
         }
         var said = /^omasizer_drag:(at|away|drop|end):(0x[0-9a-f]+)(?:,(-?[0-9]+),(-?[0-9]+),([^,]*))?$/.exec(String(event.data || ""))
@@ -428,6 +433,7 @@ Item {
         if (/^(0x)?[0-9a-f]+$/.test(address))
           Quickshell.execDetached([root.pluginDir + "bin/omasizer", "--forget", address])
         delete root.minimized[address.replace(/^0x/, "")]
+        if (root.dragging === "0x" + address.replace(/^0x/, "")) root.forgetDrag()
       }
       // A window that has just opened fills a free zone of its workspace's layout, once Omarchy's
       // floating mode has floated and tagged it. openwindow gives the address without its 0x first.

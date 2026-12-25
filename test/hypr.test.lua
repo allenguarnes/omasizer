@@ -285,7 +285,7 @@ local function look(wx, wy, cx, cy, size)
 end
 assert(look(500, 500, 600, 480) == nil)              -- the first look has nothing to compare
 assert(look(500, 500, 650, 480) == nil and not drag.dragging)  -- the pointer moves alone
-assert(look(550, 400, 700, 380) == "start:0x500,500,500,400,300" and drag.dragging)  -- together, far from the top, from where it was
+assert(look(550, 400, 700, 380) == "start:0x500,500,500,400,300,1" and drag.dragging)  -- together, far from the top, from where it was
 local first, second = look(550, 100, 700, 80)
 assert(first == "at:0x500,700,80,DP-1" and second == nil)
 assert(look(550, 100, 700, 80) == nil and drag.dragging)       -- held still: nothing new, still dragging
@@ -294,7 +294,7 @@ assert(look(551, 101, 701.6, 81.2) == "at:0x500,701,81,DP-1")  -- fractions of a
 assert(look(551, 101, 706, 84) == nil and drag.dragging)
 assert(look(551, 101, 706, 84) == nil and drag.dragging)
 assert(look(563, 112, 713, 91) == "at:0x500,713,91,DP-1")     -- and it catches up with the next move
-assert(look(600, 400, 750, 379) == "away:0x500")     -- back down, out of the band
+assert(look(600, 1100, 750, 1079) == "away:0x500")   -- back down, far from the top
 assert(look(640, 100, 790, 79) == "at:0x500,790,79,DP-1")
 -- Let go: the pointer moves on alone, and once clearly away, the window is dropped where it was held.
 assert(look(640, 100, 800, 90) == nil and drag.dragging)
@@ -304,7 +304,7 @@ assert(look(640, 100, 950, 300) == nil)
 -- where it was held, long before the pointer is clearly away.
 drag = {}
 look(500, 500, 600, 480)
-assert(look(550, 400, 650, 380) == "start:0x500,500,500,400,300")
+assert(look(550, 400, 650, 380) == "start:0x500,500,500,400,300,1")
 assert(look(640, 100, 740, 80) == "at:0x500,740,80,DP-1")
 assert(look(640, 100, 741, 81) == nil and drag.dragging)       -- a pixel or two: still holding it
 assert(look(640, 100, 743, 82) == nil and drag.dragging)       -- three: once is not enough
@@ -335,20 +335,31 @@ do
   assert(see(12, 68, 262, 353) == nil)
   assert(see(12, 68, 262, 353) == nil)
   assert(see(48, 392, 330, 700) == nil and not fast.dragging)
-  assert(see(148, 492, 430, 800) == "start:0x12,12,68,400,300" and fast.dragging)
+  assert(see(148, 492, 430, 800) == "start:0x12,12,68,400,300,1" and fast.dragging)
   fast = {}
   see(12, 68, 262, 353)
   assert(see(300, 400, 262, 353) == nil)                      -- placed, the pointer still
-  assert(see(340, 440, 302, 393) == "start:0x12,300,400,400,300")
+  assert(see(340, 440, 302, 393) == "start:0x12,300,400,400,300,1")
 end
+-- Down a long strip of layouts, past the band it opened in, it is still told; far below it, not.
+drag = {}
+dragged = window(500, 500, 400, 300)
+look(500, 500, 600, 480)
+look(500, 100, 600, 80)
+assert(look(500, 420, 600, 400) == "at:0x500,600,400,DP-1")
+assert(look(500, 720, 600, 700) == "at:0x500,600,700,DP-1")
+assert(look(500, 1120, 600, 1100) == "away:0x500")
+drag = {}
+dragged = window(500, 500, 400, 300)
+look(640, 100, 950, 300)
 -- Let go out of the band: the drag just ends.
-assert(look(690, 400, 1000, 600) == "start:0x500,640,100,400,300")
+assert(look(690, 400, 1000, 600) == "start:0x500,640,100,400,300,1")
 assert(look(690, 400, 1100, 700) == "end:0x500" and not drag.dragging)
 -- A drag that starts in the band says so first, then where it is.
 assert(look(740, 400, 1150, 380) == nil and not drag.dragging)
 assert(look(740, 400, 1150, 380) == nil and not drag.dragging)  -- at rest there
 first, second = look(790, 50, 1200, 30)
-assert(first == "start:0x500,740,400,400,300" and second == "at:0x500,1200,30,DP-1")
+assert(first == "start:0x500,740,400,400,300,1" and second == "at:0x500,1200,30,DP-1")
 -- After a drop OmaSizer moves the window, the pointer staying put: that ends a drag too.
 assert(look(12, 68, 1200, 30) == "end:0x500" and not drag.dragging)
 -- A resize moving the window's corner with the pointer is no drag, and resizing ends one.
@@ -381,7 +392,7 @@ local right = { x = 4800, y = 300, name = "eDP-1" }
 M.drag_step(drag, dragged, { x = 5100, y = 480 }, right)
 dragged.at = { x = 5050, y = 340 }
 first, second = M.drag_step(drag, dragged, { x = 5150, y = 320 }, right)
-assert(first == "start:0x5000,5000,500,400,300" and second == "at:0x5000,5150,320,eDP-1")
+assert(first == "start:0x5000,5000,500,400,300,1" and second == "at:0x5000,5150,320,eDP-1")
 
 -- The watch starts with the snap bar, stops without it, and is never started twice.
 local timers = {}

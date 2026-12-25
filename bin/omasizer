@@ -60,9 +60,11 @@
 # from this workspace are offered too, after the others, and count as windows that could
 # follow. Not asking, it does what it would without --assist.
 # --from gives where a window dragged to the snap bar was before the drag, as x,y,width,height in
-# logical pixels: the place it leaves, for the swap and as the place to restore it to.
+# logical pixels, and its workspace: the place it leaves, for the swap and as the place to restore it to.
 # --monitor names the screen whose snap bar the window was dropped on: a window Hyprland still
 # counts on another screen goes to the workspace shown there first.
+# --expect gives the stableId and workspace the choice was offered with: a window that no longer
+# has both (closed, its address on a new window, or moved away) is left alone.
 # --alone places one window the user chose: it swaps, reflows and focuses nothing, and raises
 # the window so it shows in its zone; a minimized one comes back from the dock first.
 # --reflow reflows as if the setting were on. After the choosing, --chosen names the windows
@@ -101,7 +103,7 @@ fi
 usage() {
   echo "Usage: omasizer <width> <height> [window-address]" >&2
   echo "       omasizer [--layout <zones-json>] --zone <x> <y> <width> <height> [window-address]" >&2
-  echo "       omasizer [--from <x,y,width,height>] [--monitor <name>] [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json>]] --layout <zones-json> --span <first> <last> [window-address]" >&2
+  echo "       omasizer [--from <x,y,width,height[,workspace]>] [--monitor <name>] [--expect <stable-id>,<workspace>] [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json>]] --layout <zones-json> --span <first> <last> [window-address]" >&2
   echo "       omasizer --move <left|right|up|down> <layouts-json> [window-address]" >&2
   echo "       omasizer --grow <left|right|up|down> <layouts-json> [window-address]" >&2
   echo "       omasizer --restore [window-address]" >&2
@@ -156,16 +158,24 @@ geometry='
   def remembered($id): if type == "array" then { zones: ., span: null }
     elif type == "object" and (.zones | type) == "array" and (.stableId == null or .stableId == $id) then . else null end;'
 
-from=""
+from="" from_workspace=""
 if [[ ${1:-} == --from ]]; then
-  [[ ${2:-} =~ ^-?[0-9]{1,6},-?[0-9]{1,6},[0-9]{1,6},[0-9]{1,6}$ ]] || usage
-  from="[$2]"
+  [[ ${2:-} =~ ^-?[0-9]{1,6},-?[0-9]{1,6},[0-9]{1,6},[0-9]{1,6}(,[0-9]{1,9})?$ ]] || usage
+  IFS=, read -r x y width height from_workspace <<<"$2"
+  from="[$x,$y,$width,$height]"
   shift 2
 fi
 on_monitor=""
 if [[ ${1:-} == --monitor ]]; then
   [[ ${2:-} =~ ^[A-Za-z0-9_.:-]+$ ]] || usage
   on_monitor=$2
+  shift 2
+fi
+
+expect=""
+if [[ ${1:-} == --expect ]]; then
+  [[ ${2:-} =~ ^[0-9a-f]+,[0-9]+$ ]] || usage
+  expect=$2
   shift 2
 fi
 
@@ -190,7 +200,7 @@ case ${1:-} in
   fi
   ;;
 esac
-[[ -z $from$on_monitor$assist$alone$force_reflow || (${1:-} == --layout && ${3:-} == --span) ]] || usage
+[[ -z $from$on_monitor$expect$assist$alone$force_reflow || (${1:-} == --layout && ${3:-} == --span) ]] || usage
 
 layout="" span="" trail=""
 if [[ ${1:-} == --layout ]]; then
@@ -280,9 +290,9 @@ fi
 # the layout's zones, the first and last zone it spans, and the ends it grew from.
 memory=$run_dir/omasizer-layouts.json
 # Where each window was before OmaSizer first moved it: window address to
-# { box, floating, fullscreen, placed, stableId, seq, tiled }, placed being where OmaSizer
-# last put it, seq when the note was made, and tiled, for a window that was tiled, where
-# it sat in the tiling (see tiled_snapshot).
+# { box, workspace, floating, fullscreen, placed, stableId, seq, tiled }, placed being where OmaSizer
+# last put it, workspace the one Restore returns it to from another screen, seq when the note was
+# made, and tiled, for a window that was tiled, where it sat in the tiling (see tiled_snapshot).
 places=$run_dir/omasizer-restore.json
 trap 'rm -f "$memory.$$" "$places.$$"' EXIT
 
@@ -312,32 +322,52 @@ else
 fi
 [[ -n $client ]] || { echo "omasizer: no window to resize" >&2; exit 1; }
 
+hypr_dispatch() {
+  local lua="$1"
+  shift
+
+  hyprctl dispatch "$lua" >/dev/null 2>&1 || hyprctl dispatch "$@" >/dev/null
+}
+
+option_numbers() {
+  hyprctl getoption "$1" -j 2>/dev/null | jq -r '(.css // .int // 0 | tostring)' || echo 0
+}
+
+read_client() {
+  client=$(hyprctl clients -j | jq -c --arg a "$address" 'first(.[] | select(.address == $a)) // empty')
+  [[ -n $client ]] || { echo "omasizer: no window to resize" >&2; exit 1; }
+}
+
+# Send the window to a numbered workspace, without following it, and read it again there. Hyprland
+# can take a moment; a window that doesn't arrive fails, so it is never placed on the wrong screen.
+send_to() {
+  hypr_dispatch "hl.dsp.window.move({ window = \"address:$address\", workspace = \"$1\", follow = false })" movetoworkspacesilent "$1,address:$address"
+  for _ in {1..10}; do
+    read_client
+    [[ $(jq '.workspace.id' <<<"$client") != "$1" ]] || return 0
+    sleep 0.03
+  done
+  echo "omasizer: the window did not reach workspace $1" >&2
+  return 1
+}
+
+# The chooser's window may have closed, and its address gone to a new one, or have moved to another
+# workspace, since the choice was offered: then it is left alone. A minimized one counts as on the
+# workspace it was minimized from.
+if [[ -n $expect ]] && ! jq -e --arg expect "$expect" '
+    (if .workspace.name == "special:minimized" then first(.tags[]? | capture("^omarchy-minimized-from-(?<ws>[0-9]+)\\*?$").ws) // "" else .workspace.id end) as $ws
+    | "\(.stableId),\($ws)" == $expect' <<<"$client" >/dev/null; then
+  echo "omasizer: the window is no longer where it was" >&2
+  exit 1
+fi
+
 # A minimized window chosen for a zone comes back from the dock first, to the workspace it was
 # minimized from, as the dock brings it back: silently, without following it there. Read again,
 # it is on that workspace's monitor.
 if [[ -n $alone && $(jq -r '.workspace.name // ""' <<<"$client") == special:minimized ]]; then
   home=$(jq -r 'first(.tags[]? | capture("^omarchy-minimized-from-(?<ws>[0-9]+)\\*?$").ws) // empty' <<<"$client")
   [[ $home =~ ^[0-9]+$ ]] || { echo "omasizer: no workspace to bring the window back to" >&2; exit 1; }
-  hyprctl dispatch "hl.dsp.window.move({ window = \"address:$address\", workspace = \"$home\", follow = false })" >/dev/null 2>&1 \
-    || hyprctl dispatch movetoworkspacesilent "$home,address:$address" >/dev/null
-  client=$(hyprctl clients -j | jq -c --arg a "$address" 'first(.[] | select(.address == $a)) // empty')
-  [[ -n $client ]] || { echo "omasizer: no window to resize" >&2; exit 1; }
-fi
-
-# Dropped on another screen's snap bar than the one it is on: it goes there first, to the workspace
-# shown. While it is dragged, Hyprland keeps a window on the screen its middle is on.
-if [[ -n $on_monitor ]]; then
-  there=$(hyprctl monitors -j | jq -r --arg name "$on_monitor" --argjson on "$(jq '.monitor' <<<"$client")" '
-    first(.[] | select(.name == $name and .id != $on) | .activeWorkspace.id | select(type == "number" and . >= 1)) // empty') || there=""
-  if [[ $there =~ ^[0-9]+$ ]]; then
-    address=$(jq -r .address <<<"$client")
-    [[ $address =~ ^0x[0-9a-f]+$ ]] || { echo "omasizer: unexpected window address" >&2; exit 1; }
-    [[ -n $from ]] || from=$(jq -c '[.at[0], .at[1], .size[0], .size[1]]' <<<"$client")
-    hyprctl dispatch "hl.dsp.window.move({ window = \"address:$address\", workspace = \"$there\", follow = false })" >/dev/null 2>&1 \
-      || hyprctl dispatch movetoworkspacesilent "$there,address:$address" >/dev/null
-    client=$(hyprctl clients -j | jq -c --arg a "$address" 'first(.[] | select(.address == $a)) // empty')
-    [[ -n $client ]] || { echo "omasizer: no window to resize" >&2; exit 1; }
-  fi
+  send_to "$home"
 fi
 
 shell_config=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json
@@ -348,23 +378,23 @@ read -r center clamp outer_gap inner_gap swap_zones reflow_windows overflow < <(
 # Settling is part of reflow: off, a restored window stays where it comes back.
 [[ $mode != settle || $reflow_windows == true ]] || exit 0
 
-read -r address floating fullscreen monitor x y titlebar < <(jq -r '
-  "\(.address) \(.floating) \(.fullscreen) \(.monitor) \(.at[0]) \(.at[1]) \(any(.tags[]?; IN("omarchy-titlebar", "omarchy-titlebar*", "omarchy-floating-workspace", "omarchy-floating-workspace*")))"' <<<"$client")
-[[ $address =~ ^0x[0-9a-f]+$ ]] || { echo "omasizer: unexpected window address" >&2; exit 1; }
-window="address:$address"
-# Tells this window from a later one Hyprland gives the same address.
-stable_id=$(jq -r '.stableId // "" | tostring' <<<"$client")
+# The window, and the usable area of the screen it is on.
+locate() {
+  read -r address floating fullscreen monitor x y titlebar < <(jq -r '
+    "\(.address) \(.floating) \(.fullscreen) \(.monitor) \(.at[0]) \(.at[1]) \(any(.tags[]?; IN("omarchy-titlebar", "omarchy-titlebar*", "omarchy-floating-workspace", "omarchy-floating-workspace*")))"' <<<"$client")
+  [[ $address =~ ^0x[0-9a-f]+$ ]] || { echo "omasizer: unexpected window address" >&2; exit 1; }
+  window="address:$address"
+  # Tells this window from a later one Hyprland gives the same address.
+  stable_id=$(jq -r '.stableId // "" | tostring' <<<"$client")
 
-# Usable logical area of the window's monitor: rotated monitors swap axes, the bar's reserved space is excluded.
-# Its name tells the menu which screen a choice of windows belongs on.
-read -r area_x area_y area_w area_h monitor_name < <(hyprctl monitors -j | jq -r --argjson id "$monitor" '
-  first(.[] | select(.id == $id))
-  | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end) as $px
-  | "\(.x + .reserved[0]) \(.y + .reserved[1]) \(($px[0] / .scale | floor) - .reserved[0] - .reserved[2]) \(($px[1] / .scale | floor) - .reserved[1] - .reserved[3]) \(.name // "")"')
-
-option_numbers() {
-  hyprctl getoption "$1" -j 2>/dev/null | jq -r '(.css // .int // 0 | tostring)' || echo 0
+  # Usable logical area of the window's monitor: rotated monitors swap axes, the bar's reserved space is excluded.
+  # Its name tells the menu which screen a choice of windows belongs on.
+  read -r area_x area_y area_w area_h monitor_name < <(hyprctl monitors -j | jq -r --argjson id "$monitor" '
+    first(.[] | select(.id == $id))
+    | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end) as $px
+    | "\(.x + .reserved[0]) \(.y + .reserved[1]) \(($px[0] / .scale | floor) - .reserved[0] - .reserved[2]) \(($px[1] / .scale | floor) - .reserved[1] - .reserved[3]) \(.name // "")"')
 }
+locate
 
 border_px=$(option_numbers general:border_size)
 bar_px=$(option_numbers plugin:hyprbars:bar_height)
@@ -373,6 +403,67 @@ bar_px=$(option_numbers plugin:hyprbars:bar_height)
 # One step down a cascade: a titlebar and the borders around it (a titlebar's height
 # without titlebars), so the title of the window behind shows above the one in front.
 step=$(( (bar_px > 0 ? bar_px : 28) + 2 * border_px ))
+
+# The tiled windows on a workspace, as Hyprland lays them out now.
+tiled_on() {
+  hyprctl clients -j | jq -c --argjson ws "$1" '[.[] | select(.workspace.id == $ws and (.floating | not)
+    and .fullscreen == 0 and .mapped != false and .hidden != true)]'
+}
+
+# Where a tiled window sits in its workspace's tiling, read just before it floats, so Restore
+# can put it back in the same place. Hyprland tells no layout's insides, so it is read from
+# where the windows are. Scrolling (left to right): the columns in order, each with its
+# windows top to bottom, the window's column and place in it, and its column's width as
+# the fraction of the screen colresize takes (none when it was the only column, which
+# then fills the screen whatever its width). Dwindle: the window's box and those of the
+# other tiled windows. Any other layout only notes its name, and Restore just tiles the window.
+tiled_snapshot() {
+  local ws layout direction
+  ws=$(jq '.workspace.id // 0' <<<"$client")
+  [[ $ws =~ ^[0-9]+$ ]] && (( ws >= 1 )) || { echo null; return; }
+  layout=$(hyprctl workspaces -j | jq -r --argjson ws "$ws" 'first(.[] | select(.id == $ws) | .tiledLayout // "") // ""') || layout=""
+  direction=$(hyprctl getoption scrolling:direction -j 2>/dev/null | jq -r '.str // "right"') || direction=right
+  tiled_on "$ws" | jq -c --arg a "$address" --argjson ws "$ws" --arg layout "$layout" --arg direction "$direction" \
+    --arg gaps_in "$(option_numbers general:gaps_in)" --arg gaps_out "$(option_numbers general:gaps_out)" \
+    --argjson border "$border_px" --argjson area "[$area_x, $area_y, $area_w, $area_h]" '
+    def sides: [splits(" +") | select(. != "") | tonumber] | if length == 1 then [.[0], .[0], .[0], .[0]] elif length == 2 then [.[0], .[1], .[0], .[1]] else . end;
+    def box: [.at[0], .at[1], .size[0], .size[1]];
+    def who: { address, stableId: (.stableId | tostring) };
+    . as $tiled
+    | (first($tiled[] | select(.address == $a)) // null) as $me
+    | if $me == null then null
+      elif $layout == "scrolling" and $direction == "right" then
+        ($tiled | group_by(.at[0]) | sort_by(.[0].at[0]) | map(sort_by(.at[1]))) as $cols
+        | first(range($cols | length) as $c | select(any($cols[$c][]; .address == $a)) | $c) as $col
+        | ($gaps_in | sides) as [$it, $ir, $ib, $il] | ($gaps_out | sides) as [$ot, $or, $ob, $ol]
+        | { layout: "scrolling", workspace: $ws, columns: ($cols | map(map(who))), column: $col,
+            row: first(range($cols[$col] | length) as $r | select($cols[$col][$r].address == $a) | $r),
+            width: (if ($cols | length) > 1
+              then ($me.size[0] + $il + $ir + 2 * $border) / ($area[2] - $ol - $or) * 1000 | round / 1000 | [[., 1] | min, 0.1] | max
+              else null end) }
+      elif $layout == "dwindle" then
+        { layout: "dwindle", workspace: $ws, box: ($me | box), others: [$tiled[] | select(.address != $a) | who + { box: box }] }
+      else { layout: $layout, workspace: $ws } end' 2>/dev/null || echo null
+}
+
+# Where the window was before a drag or a change of screens, for its note: --from says it for a drag.
+[[ -n $from_workspace ]] || from_workspace=$(jq '.workspace.id // 0' <<<"$client")
+tiled_spot=null
+
+# Dropped on another screen's snap bar than the one it is on: it goes there first, to the workspace
+# shown. While it is dragged, Hyprland keeps a window on the screen its middle is on.
+if [[ -n $on_monitor ]]; then
+  there=$(hyprctl monitors -j | jq -r --arg name "$on_monitor" --argjson on "$monitor" '
+    first(.[] | select(.name == $name and .id != $on) | .activeWorkspace.id | select(type == "number" and . >= 1)) // empty') || there=""
+  if [[ $there =~ ^[0-9]+$ ]]; then
+    [[ -n $from ]] || from=$(jq -c '[.at[0], .at[1], .size[0], .size[1]]' <<<"$client")
+    # Where it sat in the tiling is on the screen it leaves.
+    if [[ $floating != true ]]; then tiled_spot=$(tiled_snapshot) || tiled_spot=null; fi
+    send_to "$there"
+    locate
+  fi
+fi
+
 frame_args=(
   --argjson area "[$area_x, $area_y, $area_w, $area_h]"
   --arg outer "$([[ $outer_gap != - ]] && echo "$outer_gap" || option_numbers general:gaps_out)"
@@ -382,13 +473,6 @@ frame_args=(
   --argjson step "$step"
 )
 frame_args+=(--argjson bar "$([[ $titlebar == true ]] && echo "$bar_px" || echo 0)")
-
-hypr_dispatch() {
-  local lua="$1"
-  shift
-
-  hyprctl dispatch "$lua" >/dev/null 2>&1 || hyprctl dispatch "$@" >/dev/null
-}
 
 # Send a window to the dock, as its titlebar's button does.
 minimize() {
@@ -685,6 +769,7 @@ if [[ $switched == true ]]; then
   # recently focused first, each with the zone of the layout it sits in now, if any.
   if [[ -n $assist ]]; then
     assist_plan=$(jq -cn "${reflow_args[@]}" --arg assist "$assist" --arg monitor "$monitor_name" --arg window "$address" \
+      --arg id "$stable_id" --argjson ws "$workspace" \
       --argjson parked "${parked:-[]}" "$reflow_defs"'
       taking_part as $windows | left_zones as $free
       | ([$windows[] | .address] as $taking | [$others | sort_by(.focusHistoryID // 1e9)[] | select(.address | IN($taking[]))])
@@ -698,9 +783,9 @@ if [[ $switched == true ]]; then
       | (free_zones($windows; $free) | length) as $open
       | select(($free | length) > 0 and ($choices | length) > 0
           and ($assist == "always" or ($choices | length) > ($free | length) or $moving > $open))
-      | { monitor: $monitor, window: $window, free: $free,
+      | { monitor: $monitor, window: $window, stableId: $id, workspace: $ws, free: $free,
           zones: [$zones[] | frame(.; 0) | [.[0] - $border, .[1] - $border, .[2] + 2 * $border, .[3] + 2 * $border]],
-          windows: [$choices[] | { address, class: (.class // "" | tostring), title: (.title // "" | tostring),
+          windows: [$choices[] | { address, stableId: (.stableId // "" | tostring), class: (.class // "" | tostring), title: (.title // "" | tostring),
             width: (.size[0] // 0), height: (.size[1] // 0), minimized: (.minimized == true), zone }] }') || assist_plan=""
   fi
 fi
@@ -759,48 +844,6 @@ remember() {
     (if type == "object" then . else {} end) | with_entries(select(.key as $k | $open == null or ($open | index($k))))
     | if $v == null then del(.[$a]) else . + {($a): $v} end' >"$file.$$" \
     && mv "$file.$$" "$file"
-}
-
-# The tiled windows on a workspace, as Hyprland lays them out now.
-tiled_on() {
-  hyprctl clients -j | jq -c --argjson ws "$1" '[.[] | select(.workspace.id == $ws and (.floating | not)
-    and .fullscreen == 0 and .mapped != false and .hidden != true)]'
-}
-
-# Where a tiled window sits in its workspace's tiling, read just before it floats, so Restore
-# can put it back in the same place. Hyprland tells no layout's insides, so it is read from
-# where the windows are. Scrolling (left to right): the columns in order, each with its
-# windows top to bottom, the window's column and place in it, and its column's width as
-# the fraction of the screen colresize takes (none when it was the only column, which
-# then fills the screen whatever its width). Dwindle: the window's box and those of the
-# other tiled windows. Any other layout only notes its name, and Restore just tiles the window.
-tiled_snapshot() {
-  local ws layout direction
-  ws=$(jq '.workspace.id // 0' <<<"$client")
-  [[ $ws =~ ^[0-9]+$ ]] && (( ws >= 1 )) || { echo null; return; }
-  layout=$(hyprctl workspaces -j | jq -r --argjson ws "$ws" 'first(.[] | select(.id == $ws) | .tiledLayout // "") // ""') || layout=""
-  direction=$(hyprctl getoption scrolling:direction -j 2>/dev/null | jq -r '.str // "right"') || direction=right
-  tiled_on "$ws" | jq -c --arg a "$address" --argjson ws "$ws" --arg layout "$layout" --arg direction "$direction" \
-    --arg gaps_in "$(option_numbers general:gaps_in)" --arg gaps_out "$(option_numbers general:gaps_out)" \
-    --argjson border "$border_px" --argjson area "[$area_x, $area_y, $area_w, $area_h]" '
-    def sides: [splits(" +") | select(. != "") | tonumber] | if length == 1 then [.[0], .[0], .[0], .[0]] elif length == 2 then [.[0], .[1], .[0], .[1]] else . end;
-    def box: [.at[0], .at[1], .size[0], .size[1]];
-    def who: { address, stableId: (.stableId | tostring) };
-    . as $tiled
-    | (first($tiled[] | select(.address == $a)) // null) as $me
-    | if $me == null then null
-      elif $layout == "scrolling" and $direction == "right" then
-        ($tiled | group_by(.at[0]) | sort_by(.[0].at[0]) | map(sort_by(.at[1]))) as $cols
-        | first(range($cols | length) as $c | select(any($cols[$c][]; .address == $a)) | $c) as $col
-        | ($gaps_in | sides) as [$it, $ir, $ib, $il] | ($gaps_out | sides) as [$ot, $or, $ob, $ol]
-        | { layout: "scrolling", workspace: $ws, columns: ($cols | map(map(who))), column: $col,
-            row: first(range($cols[$col] | length) as $r | select($cols[$col][$r].address == $a) | $r),
-            width: (if ($cols | length) > 1
-              then ($me.size[0] + $il + $ir + 2 * $border) / ($area[2] - $ol - $or) * 1000 | round / 1000 | [[., 1] | min, 0.1] | max
-              else null end) }
-      elif $layout == "dwindle" then
-        { layout: "dwindle", workspace: $ws, box: ($me | box), others: [$tiled[] | select(.address != $a) | who + { box: box }] }
-      else { layout: $layout, workspace: $ws } end' 2>/dev/null || echo null
 }
 
 layout_msg() {
@@ -912,6 +955,29 @@ tile_back() {
   hypr_dispatch "hl.dsp.window.float({ window = \"$window\", action = \"disable\" })" settiled "$window"
 }
 
+# Its old place is on another screen: it goes back to that one first, to the workspace it was on.
+# Hyprland drops an empty workspace that isn't shown, and makes it again on the screen the window
+# comes from, so it is moved after it. Without one noted, or with it on yet another screen now, the
+# window goes to the workspace shown there.
+if [[ $mode == restore ]]; then
+  read -r there there_monitor remade < <(jq -rn --argjson on "$monitor" --argjson box "[$x, $y, $width, $height]" --argjson note "$restore" \
+    --argjson monitors "$(hyprctl monitors -j)" --argjson workspaces "$(hyprctl workspaces -j)" '
+    ($box[0] + $box[2] / 2) as $mx | ($box[1] + $box[3] / 2) as $my
+    | first($monitors[] | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end) as $px
+        | select($mx >= .x and $mx < .x + $px[0] / .scale and $my >= .y and $my < .y + $px[1] / .scale)) as $m
+    | select($m.id != $on)
+    | ($note.workspace | if type == "number" and . >= 1 then . else null end) as $ws
+    | (first($workspaces[] | select(.id == $ws)) // null) as $live
+    | if $ws != null and ($live == null or $live.monitor == $m.name) then "\($ws) \($m.name) \($live == null)"
+      else $m.activeWorkspace.id | select(type == "number" and . >= 1) | "\(.) \($m.name) false" end') || there=""
+  if [[ $there =~ ^[0-9]+$ ]]; then
+    send_to "$there"
+    if [[ $remade == true && $there_monitor =~ ^[A-Za-z0-9_.:-]+$ ]]; then
+      hypr_dispatch "hl.dsp.workspace.move({ workspace = \"$there\", monitor = \"$there_monitor\" })" moveworkspacetomonitor "$there $there_monitor"
+    fi
+  fi
+fi
+
 # The window moved aside by a swap keeps out of focus, so a quick second keypress
 # can't act on it; it is floating and not fullscreen, so nothing below needs focus.
 # A settled window keeps whatever focus it came back with, unless a window went to the dock for it.
@@ -931,13 +997,6 @@ esac
 if [[ $mode == restore ]]; then
   # A window that was tiled goes back into the tiling, which places it; else it takes its old box.
   if [[ $was_floating == true ]]; then
-    # Its old place is on another screen: it goes back to that one, to the workspace shown there.
-    there=$(hyprctl monitors -j | jq -r --argjson on "$monitor" --argjson box "[$x, $y, $width, $height]" '
-      ($box[0] + $box[2] / 2) as $mx | ($box[1] + $box[3] / 2) as $my
-      | first(.[] | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end) as $px
-          | select($mx >= .x and $mx < .x + $px[0] / .scale and $my >= .y and $my < .y + $px[1] / .scale)
-          | select(.id != $on) | .activeWorkspace.id | select(type == "number" and . >= 1)) // empty') || there=""
-    [[ ! $there =~ ^[0-9]+$ ]] || hypr_dispatch "hl.dsp.window.move({ window = \"$window\", workspace = \"$there\", follow = false })" movetoworkspacesilent "$there,$window"
     [[ $floating == true ]] || hypr_dispatch "hl.dsp.window.float({ window = \"$window\", action = \"enable\" })" setfloating "$window"
     hypr_dispatch "hl.dsp.window.resize({ window = \"$window\", x = $width, y = $height })" resizewindowpixel exact "$width" "$height,$window"
     hypr_dispatch "hl.dsp.window.move({ window = \"$window\", x = $x, y = $y })" movewindowpixel exact "$x" "$y,$window"
@@ -962,9 +1021,8 @@ if [[ $fullscreen != 0 ]]; then
 fi
 
 # A tiled window leaves the tiling here: where it sat goes in its note, read before it leaves.
-tiled_spot=null
 if [[ $floating != true ]]; then
-  tiled_spot=$(tiled_snapshot) || tiled_spot=null
+  [[ $tiled_spot != null ]] || tiled_spot=$(tiled_snapshot) || tiled_spot=null
   hypr_dispatch "hl.dsp.window.float({ window = \"$window\", action = \"enable\" })" setfloating "$window"
 fi
 
@@ -990,12 +1048,12 @@ fi
 placed=$(hyprctl clients -j | jq -c --arg a "$address" 'first(.[] | select(.address == $a) | [.at[0], .at[1], .size[0], .size[1]]) // null') || placed=null
 previous=$(jq -c --arg a "$address" --arg id "$stable_id" '.[$a] | select(type == "object" and .stableId == $id) // null' "$places" 2>/dev/null) || previous=null
 remember "$places" "$(jq -cn --argjson previous "${previous:-null}" --argjson box "$box" --argjson placed "${placed:-null}" \
-  --argjson floating "$floating" --argjson fullscreen "$fullscreen" --arg id "$stable_id" \
+  --argjson ws "$from_workspace" --argjson floating "$floating" --argjson fullscreen "$fullscreen" --arg id "$stable_id" \
   --argjson tiled "${tiled_spot:-null}" --argjson seq "$(date +%s%3N)" '
   (if ($previous | type) == "object" and ($previous.placed | type) == "array" and ($previous.placed | length) == 4
      and $fullscreen == 0 and $floating and ([$previous.placed, $box] | transpose | all(.[0] - .[1] | fabs <= 2))
    then $previous | del(.placed)
-   else { box: $box, floating: $floating, fullscreen: $fullscreen, seq: $seq }
+   else { box: $box, workspace: $ws, floating: $floating, fullscreen: $fullscreen, seq: $seq }
      + (if $tiled == null then {} else { tiled: $tiled } end) end) + { placed: ($placed // $box), stableId: $id }')"
 
 # Remember the layout and span. A preset size takes the window out of its layout, so it

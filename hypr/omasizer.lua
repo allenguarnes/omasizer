@@ -156,7 +156,7 @@ end
 -- until the pointer moves on and leaves it behind. Hyprland can leave a dragged window a step
 -- behind a pointer that has just stopped, so only a pointer clearly away from where it held the
 -- window has let go of it. The shell hears of it as Hyprland "custom" events:
---   omasizer_drag:start:<address>,<x>,<y>,<w>,<h> a drag began, of the window that was there
+--   omasizer_drag:start:<address>,<x>,<y>,<w>,<h>,<workspace> a drag began, of the window that was there
 --   omasizer_drag:at:<address>,<x>,<y>,<monitor>  the window went with the pointer, near the top
 --   omasizer_drag:away:<address>                  it went down out of there
 --   omasizer_drag:drop:<address>,<x>,<y>,<monitor> it was let go near the top, there
@@ -164,6 +164,7 @@ end
 M.DRAG_IDLE = 120 -- ms between looks while nothing is dragged
 M.DRAG_POLL = 33 -- and while something is
 M.DRAG_BAND = 240 -- how far below the top of its monitor the pointer is reported
+M.DRAG_REACH = 1000 -- and, once it has been, still is: past the longest strip of layouts, at any scale
 M.DRAG_SLOP = 12 -- how far apart the window's and the pointer's moves may be, for a drag to start
 M.DRAG_DRIFT = 24 -- how far the pointer may get from where it held the window, still holding it
 M.DRAG_STILL = 3 -- how far the pointer may move on two looks in a row with the window staying, still holding it
@@ -177,7 +178,7 @@ end
 local function forget_drag(drag, address)
   drag.address, drag.dragging, drag.reported, drag.held = address, false, false, nil
   drag.still, drag.px, drag.py = 0, nil, nil
-  drag.rest_x, drag.rest_y = nil, nil
+  drag.rest_x, drag.rest_y, drag.rest_ws, drag.ws = nil, nil, nil, nil
 end
 
 -- One look: `drag` keeps what the last one saw. Returns the events to send, if any: at most two.
@@ -190,6 +191,7 @@ function M.drag_step(drag, window, cursor, monitor)
   local x, y, w, h = window.at.x, window.at.y, window.size.x, window.size.y
   if drag.address ~= window.address then
     forget_drag(drag, window.address)
+    drag.ws = window.workspace.id
     drag.x, drag.y, drag.w, drag.h, drag.cx, drag.cy = x, y, w, h, cursor.x, cursor.y
     return was and ("end:" .. was) or nil
   end
@@ -198,22 +200,25 @@ function M.drag_step(drag, window, cursor, monitor)
   local moved = math.abs(dx) + math.abs(dy) > 0.5
   local pointed = math.abs(mx) + math.abs(my) > 0.5
   drag.x, drag.y, drag.w, drag.h, drag.cx, drag.cy = x, y, w, h, cursor.x, cursor.y
+  local ws = drag.ws or window.workspace.id
+  drag.ws = window.workspace.id
   local started = nil
   if not drag.dragging then
     -- Where the window last stood still. Pulled away fast, it can be too far behind the pointer
     -- for the first look or two to tell a drag, and has left its place by the one that does.
     if not (moved and pointed) or resized then
-      drag.rest_x, drag.rest_y = x, y
+      drag.rest_x, drag.rest_y, drag.rest_ws = x, y, window.workspace.id
     elseif not drag.rest_x then
-      drag.rest_x, drag.rest_y = x - dx, y - dy
+      drag.rest_x, drag.rest_y, drag.rest_ws = x - dx, y - dy, ws
     end
     if not (moved and pointed and not resized and math.abs(dx - mx) <= M.DRAG_SLOP and math.abs(dy - my) <= M.DRAG_SLOP) then
       return nil
     end
     drag.dragging, drag.reported, drag.held = true, false, nil
     -- Where the window was before the drag: the place it leaves.
-    started = string.format("start:%s,%d,%d,%d,%d", drag.address,
-      math.floor(drag.rest_x + 0.5), math.floor(drag.rest_y + 0.5), math.floor(w + 0.5), math.floor(h + 0.5))
+    started = string.format("start:%s,%d,%d,%d,%d,%d", drag.address,
+      math.floor(drag.rest_x + 0.5), math.floor(drag.rest_y + 0.5), math.floor(w + 0.5), math.floor(h + 0.5),
+      math.floor(tonumber(drag.rest_ws) or 0))
   elseif resized or (moved and not pointed) then
     -- Resized, or moved by something else: no drag any more.
     forget_drag(drag, drag.address)
@@ -242,7 +247,7 @@ function M.drag_step(drag, window, cursor, monitor)
   -- The window went with the pointer: where the pointer holds it now.
   drag.gx, drag.gy = cursor.x - x, cursor.y - y
   drag.still, drag.px, drag.py = 0, cursor.x, cursor.y
-  local near = monitor and cursor.y - monitor.y <= M.DRAG_BAND
+  local near = monitor and cursor.y - monitor.y <= (drag.reported and M.DRAG_REACH or M.DRAG_BAND)
   if near then
     drag.held = string.format("%d,%d,%s", math.floor(cursor.x), math.floor(cursor.y), tostring(monitor.name or ""))
     drag.reported = true

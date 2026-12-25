@@ -11,7 +11,11 @@ cat >"$tmp/hyprctl" <<'STUB'
 #!/bin/bash
 case "$1 $2" in
 "activewindow -j") echo '{"address":"0xabc","stableId":"'"${SID:-18000012}"'","floating":true,"fullscreen":'"${FS:-0}"',"monitor":0,"workspace":{"id":1},"at":['"${AT:-300,200}"'],"size":['"${SIZE:-800,600}"'],"tags":["omarchy-floating-workspace","terminal*"]}' ;;
-"clients -j") [[ -n ${CLIENTS:-} ]] && echo "$CLIENTS" || echo '[{"address":"0xdef","stableId":"18000020","floating":false,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":[5,5],"size":[800,600],"tags":[]}]' ;;
+# A window sent to a workspace since the log was last emptied is there, unless STUCK is set.
+"clients -j") { [[ -n ${CLIENTS:-} ]] && echo "$CLIENTS" || echo '[{"address":"0xdef","stableId":"18000020","floating":false,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":[5,5],"size":[800,600],"tags":[]}]'; } | jq -c --argjson monitors "${MONITORS:-[]}" \
+  --arg moves "$([[ -n ${STUCK:-} ]] || sed -nE 's/^hl.dsp.window.move\(\{ window = "address:(0x[0-9a-f]+)", workspace = "([0-9]+)".*/\1 \2/p' "$LOG" 2>/dev/null)" '
+  reduce ($moves | splits("\n") | select(. != "") | split(" ")) as [$a, $ws] (.; map(if .address != $a then . else
+    .workspace = { id: ($ws | tonumber), name: $ws } | .monitor = (first($monitors[] | select(.activeWorkspace.id == ($ws | tonumber)) | .id) // .monitor) end))' ;;
 "workspaces -j") echo "${WORKSPACES:-[]}" ;;
 "getoption scrolling:direction") echo '{"str":"right"}' ;;
 "monitors -j") [[ -n ${MONITORS:-} ]] && echo "$MONITORS" || echo '[{"id":0,"x":0,"y":0,"width":3200,"height":2000,"scale":1.6666666,"transform":0,"reserved":[0,26,0,0]}]' ;;
@@ -460,6 +464,35 @@ export CLIENTS="[$(win 0xdef 2000 300 500 400 | jq -c '.monitor = 1 | .workspace
 back() { echo '{"0xdef":{"box":['"$1"',500,400],"floating":true,"fullscreen":0,"stableId":"'"$(jq -r '.[0].stableId' <<<"$CLIENTS")"'","placed":[2000,300,500,400]}}' >"$tmp/omasizer-restore.json"; }
 back 100,100; : >"$LOG"; [[ $(restored 1) == 1 ]] || { echo "not restored to its old screen" >&2; exit 1; }
 back 2500,100; : >"$LOG"; [[ $(restored '[0-9]*') == 0 ]] || { echo "restored off its own screen" >&2; exit 1; }
+# With its workspace noted, it goes back to that one, though the screen shows another now; one Hyprland
+# dropped meanwhile comes back on the window's screen, so it is sent to its own. One that is on another
+# screen by now is not followed there.
+back_ws() { back 100,100; jq -c '."0xdef".workspace = 7' "$tmp/omasizer-restore.json" >"$tmp/n" && mv "$tmp/n" "$tmp/omasizer-restore.json"; : >"$LOG"; "$root/bin/omasizer" --restore 0xdef; sed -nE 's/.*workspace = ("[0-9]+").*(follow|monitor) = ("?[A-Za-z0-9-]+"?).*/\1 \3/p' "$LOG"; }
+got=$(WORKSPACES='[{"id":7,"monitor":"DP-1"}]' back_ws); [[ $got == '"7" false' ]] || { echo "not restored to its workspace: $got" >&2; exit 1; }
+got=$(back_ws); [[ $got == $'"7" false\n"7" "DP-1"' ]] || { echo "a dropped workspace not remade on its screen: $got" >&2; exit 1; }
+got=$(WORKSPACES='[{"id":7,"monitor":"DP-2"}]' back_ws); [[ $got == '"1" false' ]] || { echo "restored to a workspace on another screen: $got" >&2; exit 1; }
+# A window that doesn't arrive is left alone, and keeps its note.
+got=$(STUCK=1 back_ws 2>/dev/null) || true
+[[ $(grep -c 'resize\|x = ' "$LOG") == 0 && $(jq -c '."0xdef".box' "$tmp/omasizer-restore.json") == '[100,100,500,400]' ]] || { echo "restored on the wrong screen: $(cat "$LOG")" >&2; exit 1; }
+: >"$LOG"; STUCK=1 "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null 2>&1 && { echo "a window that never arrived was a success" >&2; exit 1; }
+[[ $(grep -c 'resize\|x = ' "$LOG") == 0 ]] || { echo "placed on the wrong screen: $(cat "$LOG")" >&2; exit 1; }
+# Arrived, it takes the zone of that screen, and its note has the workspace it left, or the one --from gives.
+rm -f "$tmp/omasizer-restore.json"; : >"$LOG"; "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null
+grep -q 'x = 12, y = 68' "$LOG" || { echo "not placed on the other screen: $(cat "$LOG")" >&2; exit 1; }
+[[ $(jq -c '."0xdef" | [.box, .workspace]' "$tmp/omasizer-restore.json") == '[[2000,300,500,400],4]' ]] || { echo "origin: $(cat "$tmp/omasizer-restore.json")" >&2; exit 1; }
+rm -f "$tmp/omasizer-restore.json"; : >"$LOG"; "$root/bin/omasizer" --from 2100,300,500,400,9 --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null
+[[ $(jq -c '."0xdef" | [.box, .workspace]' "$tmp/omasizer-restore.json") == '[[2100,300,500,400],9]' ]] || { echo "dragged origin: $(cat "$tmp/omasizer-restore.json")" >&2; exit 1; }
+# A tiled one is noted where it sat in the tiling it left, not in the one it arrives in.
+saved=$CLIENTS; export CLIENTS="$(jq -c '.[0].floating = false' <<<"$CLIENTS")"
+rm -f "$tmp/omasizer-restore.json"; : >"$LOG"; WORKSPACES='[{"id":4,"tiledLayout":"dwindle"},{"id":1,"tiledLayout":"dwindle"}]' "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null
+[[ $(jq -c '."0xdef".tiled | [.workspace, .box]' "$tmp/omasizer-restore.json") == '[4,[2000,300,500,400]]' ]] || { echo "tiled origin: $(cat "$tmp/omasizer-restore.json")" >&2; exit 1; }
+# --expect: only the same window on the same workspace is moved.
+export CLIENTS="$(jq -c '.[0].stableId = "18000020"' <<<"$saved")"
+kept() { : >"$LOG"; "$root/bin/omasizer" --expect "$1" --alone --layout "$halves" --span 1 1 0xdef >/dev/null 2>&1 || true; grep -c . "$LOG" || true; }
+[[ $(kept 18000020,4) != 0 ]] || { echo "the expected window was left alone" >&2; exit 1; }
+[[ $(kept 18000021,4) == 0 && $(kept 18000020,1) == 0 ]] || { echo "another window was moved: $(cat "$LOG")" >&2; exit 1; }
+export CLIENTS="[$(parked 0xdef 4 | jq -c '.stableId = "18000020"')]"
+[[ $(kept 18000020,4) != 0 && $(kept 18000020,1) == 0 ]] || { echo "a minimized window's workspace was misread" >&2; exit 1; }
 CLIENTS=$saved_clients
 "$root/bin/omasizer" --monitor 'DP 1' --layout "$halves" --span 0 0 >/dev/null 2>&1 && { echo "a bad screen name was taken" >&2; exit 1; }
 "$root/bin/omasizer" --monitor DP-1 800 600 >/dev/null 2>&1 && { echo "--monitor was taken without a layout" >&2; exit 1; }

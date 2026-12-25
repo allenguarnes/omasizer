@@ -33,13 +33,13 @@ Scope {
   }
   onHoverWantedChanged: if (!root.hoverWanted) root.hoverOpen = false
   // A window is being dragged, anywhere: the bar shows where to take it.
-  readonly property bool dragUnderway: !!root.service && root.service.dragging !== ""
+  readonly property bool dragUnderway: !!root.service && root.service.dragging !== "" && !root.covered
 
   // A window dragged near the top of this screen: its address, the pointer in this screen's
   // coordinates; or null.
   readonly property var dragPoint: {
     var drag = root.service ? root.service.drag : null
-    if (!drag || drag.monitor !== root.screenName || !root.screen) return null
+    if (!drag || root.covered || drag.monitor !== root.screenName || !root.screen) return null
     return { address: drag.address, x: drag.x - root.screen.x, y: drag.y - root.screen.y }
   }
   property bool hoverOpen: false
@@ -53,7 +53,7 @@ Scope {
   readonly property real edge: Style.space(8)
   readonly property real keep: Style.space(40)
   readonly property real pillHeight: Style.space(6)
-  // How far down the hook reports a dragged window's pointer (hypr/omasizer.lua's DRAG_BAND).
+  // How far down the hook starts to report a dragged window's pointer (hypr/omasizer.lua's DRAG_BAND).
   readonly property real band: 240
   // How near the top edge the dragged window's pointer is: 0 far, 1 there.
   readonly property real nearness: root.dragPoint ? Math.max(0, Math.min(1, 1 - root.dragPoint.y / root.band)) : 0
