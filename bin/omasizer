@@ -721,8 +721,9 @@ fi
 # that fills the new zone takes the one this window leaves, unless swapping is off. It moves first, so focus
 # ends on this one. Spans across zones never swap.
 # OMASIZER_SWAPPING marks the call that moves the other window: it never swaps
-# itself, or the two would hand the swap back and forth forever.
-if [[ $mode == zone && -n $layout && $swap_zones == true && -z ${OMASIZER_SWAPPING:-} && -z $alone && -z $settling ]] \
+# itself, or the two would hand the swap back and forth forever. The reflow after the choosing
+# doesn't either: the window swapped when it was placed, before the choice was offered.
+if [[ $mode == zone && -n $layout && $swap_zones == true && -z ${OMASIZER_SWAPPING:-} && -z $alone && -z $settling && $chosen == null ]] \
   && jq -en --argjson s "${span:-null}" '$s == null or $s[0] == $s[1]' >/dev/null; then
   memories=$(jq -c 'if type == "object" then . else {} end' "$memory" 2>/dev/null) || memories='{}'
   others=$(hyprctl clients -j | jq -c --arg a "$address" --argjson ws "$(jq '.workspace.id // null' <<<"$client")" '
@@ -902,8 +903,23 @@ remember() {
     && mv "$file.$$" "$file"
 }
 
+# Dispatchers that act on whatever has the focus, given as Lua, with the window at address $1
+# focused. Hyprland runs them in one go: with follow_mouse, a pointer that moves can put the focus
+# on another window between two calls. False if this Hyprland can't do that.
+focused_run() {
+  local who=$1 lua action
+  shift
+  lua="local w = hl.get_active_window()
+if not (w and w.address == \"$who\") then
+hl.dispatch(hl.dsp.focus({ window = \"address:$who\" }))
+end"
+  for action; do lua+=$'\n'"hl.dispatch($action)"; done
+  hyprctl eval "$lua" >/dev/null 2>&1
+}
+
+# A layout message about the returning window.
 layout_msg() {
-  hypr_dispatch "hl.dsp.layout(\"$1\")" layoutmsg "$1"
+  focused_run "$address" "hl.dsp.layout(\"$1\")" || hypr_dispatch "hl.dsp.layout(\"$1\")" layoutmsg "$1"
 }
 
 # Scrolling puts a window coming back into the tiling after whichever column had focus,
@@ -942,7 +958,9 @@ scroll_back() {
   for (( ; steps > 0; steps-- )); do layout_msg "swapcol $dir"; done
   if (( join )); then
     layout_msg "consume_or_expel next"
-    for (( ; ups > 0; ups-- )); do hypr_dispatch "hl.dsp.window.swap({ direction = \"u\" })" swapwindow u; done
+    for (( ; ups > 0; ups-- )); do
+      focused_run "$address" 'hl.dsp.window.swap({ direction = "u" })' || hypr_dispatch "hl.dsp.window.swap({ direction = \"u\" })" swapwindow u
+    done
   elif [[ $width =~ ^(0|1)(\.[0-9]+)?$ ]]; then
     layout_msg "colresize $width"
   fi
@@ -978,11 +996,16 @@ dwindle_back() {
     | ([$s[$axis], $o[$axis]] | min) as $start | ([$s[$axis] + $s[$axis + 2], $o[$axis] + $o[$axis + 2]] | max) as $end
     | "\($sib.address) \($side) \($ratio) \($axis) \($o[$axis + 2]) \($end - $start) \(if $side == "l" or $side == "u" then 1 else 0 end)"') || plan=""
   read -r target side ratio axis wanted extent first <<<"$plan"
+  local tile="hl.dsp.window.float({ window = \"$window\", action = \"disable\" })"
   if [[ $target =~ ^0x[0-9a-f]+$ && $side =~ ^[lrud]$ ]]; then
-    hypr_dispatch "hl.dsp.focus({ window = \"address:$target\" })" focuswindow "address:$target"
-    layout_msg "preselect $side"
+    focused_run "$target" "hl.dsp.layout(\"preselect $side\")" "$tile" || {
+      hypr_dispatch "hl.dsp.focus({ window = \"address:$target\" })" focuswindow "address:$target"
+      hypr_dispatch "hl.dsp.layout(\"preselect $side\")" layoutmsg "preselect $side"
+      hypr_dispatch "$tile" settiled "$window"
+    }
+  else
+    hypr_dispatch "$tile" settiled "$window"
   fi
-  hypr_dispatch "hl.dsp.window.float({ window = \"$window\", action = \"disable\" })" settiled "$window"
   hypr_dispatch "hl.dsp.focus({ window = \"$window\" })" focuswindow "$window"
   [[ $ratio =~ ^[0-9]+(\.[0-9]+)?$ && $axis =~ ^[01]$ && $wanted =~ ^[0-9]+$ && $extent =~ ^[1-9][0-9]*$ ]] || return 0
   layout_msg "splitratio $ratio exact"

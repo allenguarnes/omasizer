@@ -29,6 +29,8 @@ case "$1 $2" in
 "getoption general:border_size") echo '{"int":2}' ;;
 "getoption plugin:hyprbars:bar_height") echo '{"int":30}' ;;
 dispatch*) [[ $2 == hl.* ]] && echo "$2" >>"$LOG" ;;
+# Lua run in one go: each line of it that dispatches. The lot, on one line, goes to $LOG.eval.
+"eval "*) [[ -z ${NOEVAL:-} ]] || exit 7; sed -nE 's/^hl\.dispatch\((.*)\)$/\1/p' <<<"$2" >>"$LOG"; tr '\n' ' ' <<<"$2" >>"$LOG.eval"; echo >>"$LOG.eval" ;;
 esac
 STUB
 chmod +x "$tmp/hyprctl"
@@ -444,6 +446,10 @@ CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120),$(win 0x123 9
 CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120),$(win 0x123 967 68 941 1120)]" AT=12,68 SIZE=941,1120 \
   expect_moved $'0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --reflow --chosen '["0x123"]' --offered '[["0x123","sid0x123"],["0xdef","1800beef"]]' --layout "$halves" --span 0 0
 rm "$tmp/omarchy/shell.json"
+# Nor does the placed window, moved to another zone meanwhile, swap with one that wasn't offered.
+echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note 0x777 "$halves" 0)}" >"$tmp/omasizer-layouts.json"
+CLIENTS="[$(win 0xabc 967 68 941 1120),$(win 0x777 12 68 941 1120)]" AT=967,68 SIZE=941,1120 \
+  expect_moved $'0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --reflow --chosen '["0x123"]' --offered '[["0x123","sid0x123"]]' --layout "$halves" --span 0 0
 # Nothing could follow, or no zone is free: nothing to ask.
 export CLIENTS="[$(win 0xabc 12 68 941 1120)]"
 [[ -z $(AT=12,68 SIZE=941,1120 plan --assist always --layout "$thirds" --span 0 0) ]] || { echo "asked with no window to choose" >&2; exit 1; }
@@ -690,13 +696,26 @@ got=$(CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x111 18000021 63
 echo '{"0x111":{"box":[631,38,600,560],"floating":false,"fullscreen":0,"stableId":"18000021","seq":1,"tiled":{"layout":"scrolling","workspace":1,"columns":[[{"address":"0xdef","stableId":"18000020"}],[{"address":"0x111","stableId":"18000021"},{"address":"0x222","stableId":"18000022"}]],"column":1,"row":0,"width":0.323}}}' >"$tmp/omasizer-restore.json"
 got=$(CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x222 18000022 631,38 600,1150),$(tiled 0x111 18000021 1245,38 600,1150)]" layout_log --restore 0x111)
 [[ $got == $'hl.dsp.window.float({ action = "disable" })\nhl.dsp.layout("swapcol l")\nhl.dsp.layout("consume_or_expel next")\nhl.dsp.window.swap({ direction = "u" })' ]] || { echo "row restore: $got" >&2; exit 1; }
+# Whatever acts on the focused window runs in one go with focusing the right one, so a pointer that
+# moves meanwhile can't turn it on another window.
+in_one_go() { ! grep -qE 'hl.dsp.layout|direction = ' <(grep -v "$1" "$LOG.eval") && [[ $(grep -cE 'hl.dsp.layout|direction = ' "$LOG.eval") == "$(grep -cE 'hl.dsp.layout|direction = ' "$LOG")" ]]; }
+echo '{"0x111":{"box":[631,38,600,560],"floating":false,"fullscreen":0,"stableId":"18000021","seq":1,"tiled":{"layout":"scrolling","workspace":1,"columns":[[{"address":"0xdef","stableId":"18000020"}],[{"address":"0x111","stableId":"18000021"},{"address":"0x222","stableId":"18000022"}]],"column":1,"row":0,"width":0.323}}}' >"$tmp/note"
+row="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x222 18000022 631,38 600,1150),$(tiled 0x111 18000021 1245,38 600,1150)]"
+cp "$tmp/note" "$tmp/omasizer-restore.json"; : >"$LOG.eval"; CLIENTS=$row layout_log --restore 0x111 >/dev/null
+in_one_go 'w.address == "0x111".*focus({ window = "address:0x111" })' || { echo "scrolling restore, loose focus: $(cat "$LOG.eval")" >&2; exit 1; }
+# Where Hyprland can't run it so, each is sent as before.
+cp "$tmp/note" "$tmp/omasizer-restore.json"
+[[ $(NOEVAL=1 CLIENTS=$row layout_log --restore 0x111) == "$got" ]] || { echo "row restore without eval: $(cat "$LOG")" >&2; exit 1; }
+cp "$tmp/note" "$tmp/omasizer-restore.json"
 # On another layout now, it is only tiled.
 got=$(WORKSPACES='[{"id":1,"tiledLayout":"dwindle"}]' CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x222 18000022 631,38 600,1150),$(tiled 0x111 18000021 1245,38 600,1150)]" layout_log --restore 0x111)
-[[ $got == '' ]] || { echo "layout changed restore: $got" >&2; exit 1; }
+[[ $got == 'hl.dsp.window.float({ action = "disable" })' ]] || { echo "layout changed restore: $got" >&2; exit 1; }
 # Dwindle: the window that grew into its place is split again on that side, with its old share.
 echo '{"0x111":{"box":[631,38,400,1150],"floating":false,"fullscreen":0,"stableId":"18000021","seq":1,"tiled":{"layout":"dwindle","workspace":1,"box":[631,38,400,1150],"others":[{"address":"0xdef","stableId":"18000020","box":[17,38,600,1150]},{"address":"0x222","stableId":"18000022","box":[1045,38,860,1150]}]}}}' >"$tmp/omasizer-restore.json"
+: >"$LOG.eval"
 got=$(WORKSPACES='[{"id":1,"tiledLayout":"dwindle"}]' CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x222 18000022 631,38 1274,1150),$(tiled 0x111 18000021 631,38 400,1150)]" layout_log --restore 0x111)
 [[ $got == $'hl.dsp.layout("preselect l")\nhl.dsp.window.float({ action = "disable" })\nhl.dsp.layout("splitratio 0.639 exact")' ]] || { echo "dwindle restore: $got" >&2; exit 1; }
+grep -q 'w.address == "0x222".*preselect l.*float({ window = "address:0x111"' "$LOG.eval" && in_one_go 'preselect\|w.address == "0x111".*splitratio' || { echo "dwindle restore, loose focus: $(cat "$LOG.eval")" >&2; exit 1; }
 # The same with its screen moved on the desktop since, by 1920 px, the windows on it along.
 echo '{"0x111":{"box":[631,38,400,1150],"floating":false,"fullscreen":0,"stableId":"18000021","seq":1,"tiled":{"layout":"dwindle","workspace":1,"monitor":"DP-1","area":[0,26,1920,1174],"box":[631,38,400,1150],"others":[{"address":"0xdef","stableId":"18000020","box":[17,38,600,1150]},{"address":"0x222","stableId":"18000022","box":[1045,38,860,1150]}]}}}' >"$tmp/omasizer-restore.json"
 got=$(MONITORS='[{"id":0,"name":"DP-1","x":1920,"y":0,"width":3200,"height":2000,"scale":1.6666666,"transform":0,"reserved":[0,26,0,0],"activeWorkspace":{"id":1}}]' WORKSPACES='[{"id":1,"monitor":"DP-1","tiledLayout":"dwindle"}]' \
