@@ -174,7 +174,7 @@ fi
 
 expect=""
 if [[ ${1:-} == --expect ]]; then
-  [[ ${2:-} =~ ^[0-9a-f]+,[0-9]+$ ]] || usage
+  [[ ${2:-} =~ ^[0-9a-f]+,-?[0-9]+$ ]] || usage
   expect=$2
   shift 2
 fi
@@ -352,10 +352,10 @@ send_to() {
 }
 
 # The chooser's window may have closed, and its address gone to a new one, or have moved to another
-# workspace, since the choice was offered: then it is left alone. A minimized one counts as on the
-# workspace it was minimized from.
-if [[ -n $expect ]] && ! jq -e --arg expect "$expect" '
-    (if .workspace.name == "special:minimized" then first(.tags[]? | capture("^omarchy-minimized-from-(?<ws>[0-9]+)\\*?$").ws) // "" else .workspace.id end) as $ws
+# workspace, since the choice was offered: then it is left alone. A minimized one chosen for a zone
+# counts as on the workspace it was minimized from, where it comes back to.
+if [[ -n $expect ]] && ! jq -e --arg expect "$expect" --arg alone "$alone" '
+    (if $alone != "" and .workspace.name == "special:minimized" then first(.tags[]? | capture("^omarchy-minimized-from-(?<ws>[0-9]+)\\*?$").ws) // "" else .workspace.id end) as $ws
     | "\(.stableId),\($ws)" == $expect' <<<"$client" >/dev/null; then
   echo "omasizer: the window is no longer where it was" >&2
   exit 1
@@ -446,21 +446,41 @@ tiled_snapshot() {
       else { layout: $layout, workspace: $ws } end' 2>/dev/null || echo null
 }
 
+# Named and "unset", so if the window has gone meanwhile no other window is toggled instead.
+# 3 is maximized and fullscreen at once, so both are unset.
+leave_fullscreen() {
+  case $fullscreen in
+  2 | 3) hypr_dispatch "hl.dsp.window.fullscreen({ mode = \"fullscreen\", action = \"unset\", window = \"$window\" })" fullscreen 0 ;;&
+  1 | 3) hypr_dispatch "hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"unset\", window = \"$window\" })" fullscreen 1 ;;
+  esac
+}
+
 # Where the window was before a drag or a change of screens, for its note: --from says it for a drag.
 [[ -n $from_workspace ]] || from_workspace=$(jq '.workspace.id // 0' <<<"$client")
-tiled_spot=null
+tiled_spot=null was_fullscreen=""
 
 # Dropped on another screen's snap bar than the one it is on: it goes there first, to the workspace
 # shown. While it is dragged, Hyprland keeps a window on the screen its middle is on.
 if [[ -n $on_monitor ]]; then
   there=$(hyprctl monitors -j | jq -r --arg name "$on_monitor" --argjson on "$monitor" '
-    first(.[] | select(.name == $name and .id != $on) | .activeWorkspace.id | select(type == "number" and . >= 1)) // empty') || there=""
-  if [[ $there =~ ^[0-9]+$ ]]; then
+    first(.[] | select(.name == $name)) | if .id == $on then "here"
+      else .activeWorkspace.id | select(type == "number" and . >= 1) end') || there=""
+  # That screen has gone, or shows a named workspace, which this can't send a window to.
+  [[ -n $there ]] || { echo "omasizer: no workspace to send the window to on $on_monitor" >&2; exit 1; }
+  if [[ $there != here ]]; then
+    # Maximized or fullscreen, it has its own size and its place in the tiling back only once out
+    # of that, and they are to be read on the screen it leaves.
+    if [[ $fullscreen != 0 ]]; then
+      was_fullscreen=$fullscreen
+      leave_fullscreen
+      read_client
+    fi
     [[ -n $from ]] || from=$(jq -c '[.at[0], .at[1], .size[0], .size[1]]' <<<"$client")
     # Where it sat in the tiling is on the screen it leaves.
     if [[ $floating != true ]]; then tiled_spot=$(tiled_snapshot) || tiled_spot=null; fi
     send_to "$there"
     locate
+    [[ $monitor_name == "$on_monitor" ]] || { echo "omasizer: the window did not reach $on_monitor" >&2; exit 1; }
   fi
 fi
 
@@ -987,12 +1007,7 @@ if [[ -z ${OMASIZER_SWAPPING:-} && -z $alone && ( -z $settling || -n $refocus ) 
   focused=1
 fi
 
-# Named and "unset", so if the window has gone meanwhile no other window is toggled instead.
-# 3 is maximized and fullscreen at once, so both are unset.
-case $fullscreen in
-2 | 3) hypr_dispatch "hl.dsp.window.fullscreen({ mode = \"fullscreen\", action = \"unset\", window = \"$window\" })" fullscreen 0 ;;&
-1 | 3) hypr_dispatch "hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"unset\", window = \"$window\" })" fullscreen 1 ;;
-esac
+leave_fullscreen
 
 if [[ $mode == restore ]]; then
   # A window that was tiled goes back into the tiling, which places it; else it takes its old box.
@@ -1048,7 +1063,7 @@ fi
 placed=$(hyprctl clients -j | jq -c --arg a "$address" 'first(.[] | select(.address == $a) | [.at[0], .at[1], .size[0], .size[1]]) // null') || placed=null
 previous=$(jq -c --arg a "$address" --arg id "$stable_id" '.[$a] | select(type == "object" and .stableId == $id) // null' "$places" 2>/dev/null) || previous=null
 remember "$places" "$(jq -cn --argjson previous "${previous:-null}" --argjson box "$box" --argjson placed "${placed:-null}" \
-  --argjson ws "$from_workspace" --argjson floating "$floating" --argjson fullscreen "$fullscreen" --arg id "$stable_id" \
+  --argjson ws "$from_workspace" --argjson floating "$floating" --argjson fullscreen "${was_fullscreen:-$fullscreen}" --arg id "$stable_id" \
   --argjson tiled "${tiled_spot:-null}" --argjson seq "$(date +%s%3N)" '
   (if ($previous | type) == "object" and ($previous.placed | type) == "array" and ($previous.placed | length) == 4
      and $fullscreen == 0 and $floating and ([$previous.placed, $box] | transpose | all(.[0] - .[1] | fabs <= 2))

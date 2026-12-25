@@ -450,13 +450,16 @@ rm -f "$tmp/omasizer-layouts.json"
 run --alone --layout "$halves" --span 1 1 0x555 >/dev/null
 [[ $(minimized_notes) == $'[[300,300,500,400],[300,300,500,400]]\n[1,1]' ]] || { echo "minimized notes, noted before: $(minimized_notes)" >&2; exit 1; }
 # --monitor: dropped on another screen's snap bar, the window goes to the workspace shown there first;
-# on its own screen, or one that isn't there, it stays.
+# on its own screen, it stays.
 export MONITORS='[{"id":0,"name":"DP-1","x":0,"y":0,"width":3200,"height":2000,"scale":1.6666666,"transform":0,"reserved":[0,26,0,0],"activeWorkspace":{"id":1}},{"id":1,"name":"DP-2","x":1920,"y":0,"width":1920,"height":1080,"scale":1,"transform":0,"reserved":[0,26,0,0],"activeWorkspace":{"id":4}}]'
 sent() { "$root/bin/omasizer" "$@" >/dev/null; grep -c 'workspace = "4"' "$LOG" || true; }
 : >"$LOG"; [[ $(sent --from 12,68,941,538 --monitor DP-2 --layout "$halves" --span 0 0 0xdef) == 1 ]] || { echo "not sent to the other screen" >&2; exit 1; }
 [[ $(jq -c '."0xdef".box' "$tmp/omasizer-restore.json") == '[12,68,941,538]' ]] || { echo "sent to the other screen, noted $(jq -c '."0xdef".box' "$tmp/omasizer-restore.json")" >&2; exit 1; }
 : >"$LOG"; [[ $(sent --monitor DP-1 --layout "$halves" --span 0 0 0xdef) == 0 ]] || { echo "sent off its own screen" >&2; exit 1; }
-: >"$LOG"; [[ $(sent --monitor DP-9 --layout "$halves" --span 0 0 0xdef) == 0 ]] || { echo "sent to no screen" >&2; exit 1; }
+# A screen that isn't there, or shows a named workspace, changes nothing: it is not placed on its own instead.
+: >"$LOG"; "$root/bin/omasizer" --monitor DP-9 --layout "$halves" --span 0 0 0xdef >/dev/null 2>&1 && { echo "a missing screen was a success" >&2; exit 1; }
+MONITORS="$(jq -c '.[1].activeWorkspace.id = -1337' <<<"$MONITORS")" "$root/bin/omasizer" --monitor DP-2 --layout "$halves" --span 0 0 0xdef >/dev/null 2>&1 && { echo "a named workspace was a success" >&2; exit 1; }
+[[ ! -s $LOG ]] || { echo "placed off the screen asked for: $(cat "$LOG")" >&2; exit 1; }
 # Restored, a window goes back to the screen its old place is on; on that screen already, it stays on its workspace.
 restored() { "$root/bin/omasizer" --restore 0xdef; grep -c 'workspace = "'"$1"'"' "$LOG" || true; }
 saved_clients=$CLIENTS
@@ -493,6 +496,17 @@ kept() { : >"$LOG"; "$root/bin/omasizer" --expect "$1" --alone --layout "$halves
 [[ $(kept 18000021,4) == 0 && $(kept 18000020,1) == 0 ]] || { echo "another window was moved: $(cat "$LOG")" >&2; exit 1; }
 export CLIENTS="[$(parked 0xdef 4 | jq -c '.stableId = "18000020"')]"
 [[ $(kept 18000020,4) != 0 && $(kept 18000020,1) == 0 ]] || { echo "a minimized window's workspace was misread" >&2; exit 1; }
+# Minimized while the user chose, the placed window is not where it was: the last reflow leaves all be.
+: >"$LOG"; "$root/bin/omasizer" --expect 18000020,4 --reflow --layout "$halves" --span 0 0 0xdef >/dev/null 2>&1 && { echo "reflowed around a minimized window" >&2; exit 1; }
+[[ ! -s $LOG ]] || { echo "reflowed the dock: $(cat "$LOG")" >&2; exit 1; }
+# Named workspaces have negative ids: a choice offered on one can be made.
+export CLIENTS="$(jq -c '.[0].stableId = "18000020" | .[0].workspace = { id: -1337, name: "mail" }' <<<"$saved")"
+[[ $(kept 18000020,-1337) != 0 && $(kept 18000020,-1338) == 0 ]] || { echo "a named workspace was misread" >&2; exit 1; }
+# Maximized, it leaves that before it changes screens, and its note says it was maximized.
+export CLIENTS="$(jq -c '.[0].fullscreen = 1' <<<"$saved")"
+rm -f "$tmp/omasizer-restore.json"; : >"$LOG"; "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null
+[[ $(head -2 "$LOG" | grep -oE 'unset|workspace = "1"' | xargs) == 'unset workspace = 1' && $(jq -c '."0xdef" | [.fullscreen, .box, .workspace]' "$tmp/omasizer-restore.json") == '[1,[2000,300,500,400],4]' ]] \
+  || { echo "maximized origin: $(cat "$LOG" "$tmp/omasizer-restore.json")" >&2; exit 1; }
 CLIENTS=$saved_clients
 "$root/bin/omasizer" --monitor 'DP 1' --layout "$halves" --span 0 0 >/dev/null 2>&1 && { echo "a bad screen name was taken" >&2; exit 1; }
 "$root/bin/omasizer" --monitor DP-1 800 600 >/dev/null 2>&1 && { echo "--monitor was taken without a layout" >&2; exit 1; }
