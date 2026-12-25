@@ -119,11 +119,12 @@ Column {
   // Shift+Tab can arrive as Tab with Shift held rather than as Backtab.
   Keys.onTabPressed: function(event) {
     var back = (event.modifiers & Qt.ShiftModifier) !== 0
-    if (event.modifiers & Qt.ControlModifier) root.openTab(root.tab + (back ? -1 : 1), true)
+    // While a layout is edited the tabs are hidden, and stay as they are.
+    if (event.modifiers & Qt.ControlModifier) { if (!root.editing) root.openTab(root.tab + (back ? -1 : 1), true) }
     else root.Window.activeFocusItem.nextItemInFocusChain(!back).forceActiveFocus()
   }
   Keys.onBacktabPressed: function(event) {
-    if (event.modifiers & Qt.ControlModifier) root.openTab(root.tab - 1, true)
+    if (event.modifiers & Qt.ControlModifier) { if (!root.editing) root.openTab(root.tab - 1, true) }
     else root.Window.activeFocusItem.nextItemInFocusChain(false).forceActiveFocus()
   }
   Keys.onPressed: function(event) {
