@@ -287,6 +287,13 @@ function previewAspect(windows) {
 // the size being a preview's own. Around each go `padX` and `padY`, and `gap` between them; neither
 // side gets longer than `longest`, and the width no less than `least`.
 function previewGrid(count, aspect, width, height, padX, padY, gap, longest, least) {
+  var best = previewFit(count, aspect, width, height, padX, padY, gap, longest)
+  best.width = Math.max(1, least, Math.floor(best.width))
+  best.height = Math.max(1, Math.floor(best.width / aspect))
+  return best
+}
+
+function previewFit(count, aspect, width, height, padX, padY, gap, longest) {
   var best = { columns: 1, width: 0, height: 0 }
   for (var columns = 1; columns <= Math.max(1, count); columns++) {
     var rows = Math.ceil(Math.max(1, count) / columns)
@@ -295,9 +302,23 @@ function previewGrid(count, aspect, width, height, padX, padY, gap, longest, lea
     var w = Math.min(byWidth, byHeight, longest, longest * aspect)
     if (w > best.width) best = { columns: columns, width: w, height: 0 }
   }
-  best.width = Math.max(1, least, Math.floor(best.width))
-  best.height = Math.max(1, Math.floor(best.width / aspect))
   return best
+}
+
+// Where to choose the window for a zone: the zone itself, or, when its previews would be narrower
+// than `least` there, as much of the way from it to the whole `screen` as makes them `roomy`.
+// Boxes are [x, y, width, height]; `chromeX` and `chromeY` is what the card keeps for itself.
+function chooserBox(zone, screen, count, aspect, chromeX, chromeY, padX, padY, gap, longest, least, roomy) {
+  var width = function(box) {
+    return previewFit(count, aspect, box[2] - chromeX, box[3] - chromeY, padX, padY, gap, longest).width
+  }
+  if (!screen || width(zone) >= least) return zone
+  var enough = Math.min(roomy, longest, longest * aspect), box = zone
+  for (var step = 1; step <= GRID; step++) {
+    box = zone.map(function(v, i) { return v + (screen[i] - v) * step / GRID })
+    if (width(box) >= enough) break
+  }
+  return box.map(Math.round)
 }
 
 // The preview a row below (`down`) or above the one at `index`, in its column. Below a preview with

@@ -172,7 +172,7 @@ M.DRAG_STILL = 3 -- how far the pointer may move on two looks in a row with the 
 local function draggable(window)
   return window and window.at and window.size and window.floating and (window.fullscreen or 0) == 0
     and not window.pinned and window.workspace and not window.workspace.special
-    and (tonumber(window.workspace.id) or 0) >= 1
+    and (tonumber(window.workspace.id) or 0) ~= 0 -- a named workspace's is negative
 end
 
 local function forget_drag(drag, address)

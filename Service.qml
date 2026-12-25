@@ -392,7 +392,7 @@ Item {
       // "omasizer_drag:at|drop:<address>,<x>,<y>,<monitor>", or, with the place the window
       // leaves, "omasizer_drag:start:<address>,<x>,<y>,<width>,<height>,<workspace>".
       if (event && String(event.name) === "custom") {
-        var began = /^omasizer_drag:start:(0x[0-9a-f]+),(-?[0-9]+),(-?[0-9]+),([0-9]+),([0-9]+),([0-9]+)$/.exec(String(event.data || ""))
+        var began = /^omasizer_drag:start:(0x[0-9a-f]+),(-?[0-9]+),(-?[0-9]+),([0-9]+),([0-9]+),(-?[0-9]+)$/.exec(String(event.data || ""))
         if (began && root.settings.snapBar) {
           root.dragFrom = { address: began[1], box: [Number(began[2]), Number(began[3]), Number(began[4]), Number(began[5]), Number(began[6])] }
           root.dragging = began[1]

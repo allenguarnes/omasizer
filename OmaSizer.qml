@@ -368,6 +368,17 @@ Item {
   // A window that closes while the user chooses is no longer there to choose; with none left, or
   // the placed window gone, there is nothing to ask.
   function assistClosed(address) {
+    // An offer still waiting for its screen loses it too.
+    if (root.pendingOffer) {
+      var offer = JSON.parse(root.pendingOffer)
+      offer.windows = offer.windows.filter(function(w) { return w.address !== address })
+      if (address === offer.window || !offer.windows.length) {
+        root.pendingOffer = ""
+        offerTimeout.stop()
+        root.dismiss()
+      } else root.pendingOffer = JSON.stringify(offer)
+      return
+    }
     if (!root.assist) return
     var at = root.assistWindows.findIndex(function(w) { return w.address === address })
     if (at >= 0) root.assistWindows = root.assistWindows.filter(function(w, i) { return i !== at })
@@ -377,7 +388,7 @@ Item {
 
   Connections {
     target: Hyprland
-    enabled: !!root.assist
+    enabled: !!root.assist || root.pendingOffer !== ""
     function onRawEvent(event) {
       if (event && String(event.name) === "closewindow") root.assistClosed("0x" + String(event.data || "").replace(/^0x/, ""))
     }
@@ -825,6 +836,17 @@ Item {
       readonly property var monitor: panel.targetMonitor
       readonly property var box: root.assist && root.assistStep < root.assist.free.length
         ? root.assist.zones[root.assist.free[root.assistStep]] : null
+      // Where the card goes: the zone, or more of the screen when the previews don't fit it.
+      readonly property var area: {
+        if (!assistView.box || !assistView.monitor) return null
+        var usable = Presets.monitorArea(assistView.monitor.lastIpcObject)
+        var gap = Style.gapsOut
+        return Presets.chooserBox(assistView.box, usable ? [usable[0] + gap, usable[1] + gap, usable[2] - gap * 2, usable[3] - gap * 2] : null,
+          root.assistWindows.length, Presets.previewAspect(root.assistWindows),
+          assistCard.contentLeftInset + assistCard.contentRightInset,
+          assistCard.contentTopInset + assistCard.contentBottomInset + assistHeader.height + assistColumn.spacing,
+          assistGrid.pad * 2, assistGrid.labelHeight + assistGrid.pad * 2, assistGrid.spacing, Style.space(420), Style.space(48), Style.space(160))
+      }
 
       Item {
         id: assistKeys
@@ -870,11 +892,11 @@ Item {
 
       BorderSurface {
         id: assistCard
-        visible: !!assistView.box && !!assistView.monitor
-        x: assistView.box && assistView.monitor ? assistView.box[0] - assistView.monitor.x : 0
-        y: assistView.box && assistView.monitor ? assistView.box[1] - assistView.monitor.y : 0
-        width: assistView.box ? Math.max(1, assistView.box[2]) : 1
-        height: assistView.box ? Math.max(1, assistView.box[3]) : 1
+        visible: !!assistView.area
+        x: assistView.area ? assistView.area[0] - assistView.monitor.x : 0
+        y: assistView.area ? assistView.area[1] - assistView.monitor.y : 0
+        width: assistView.area ? Math.max(1, assistView.area[2]) : 1
+        height: assistView.area ? Math.max(1, assistView.area[3]) : 1
         radius: Style.cornerRadius
         // The windows behind show through, to keep in sight what is being arranged.
         color: Util.alpha(Commons.Color.menu.background, 0.7)
@@ -883,6 +905,19 @@ Item {
 
         // Clicks between the previews stay here, rather than stopping the choice.
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: {} }
+
+        // The zone being filled, behind the previews, when the card had to be larger than it.
+        Rectangle {
+          visible: !!assistView.area && (assistView.area[2] !== assistView.box[2] || assistView.area[3] !== assistView.box[3])
+          x: visible ? assistView.box[0] - assistView.area[0] : 0
+          y: visible ? assistView.box[1] - assistView.area[1] : 0
+          width: visible ? assistView.box[2] : 1
+          height: visible ? assistView.box[3] : 1
+          radius: Style.cornerRadius
+          color: Util.alpha(Commons.Color.menu.selectedText, 0.14)
+          border.width: Math.max(1, Style.space(2))
+          border.color: Commons.Color.menu.selectedText
+        }
 
         Column {
           id: assistColumn

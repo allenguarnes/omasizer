@@ -12,7 +12,7 @@ cat >"$tmp/hyprctl" <<'STUB'
 case "$1 $2" in
 "activewindow -j") echo '{"address":"0xabc","stableId":"'"${SID:-18000012}"'","floating":true,"fullscreen":'"${FS:-0}"',"monitor":0,"workspace":{"id":1},"at":['"${AT:-300,200}"'],"size":['"${SIZE:-800,600}"'],"tags":["omarchy-floating-workspace","terminal*"]}' ;;
 # A window sent to a workspace since the log was last emptied is there, unless STUCK is set.
-"clients -j") { [[ -n ${CLIENTS:-} ]] && echo "$CLIENTS" || echo '[{"address":"0xdef","stableId":"18000020","floating":false,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":[5,5],"size":[800,600],"tags":[]}]'; } | jq -c --arg closed "$([[ -s $LOG ]] && echo "${CLOSED:-}")" 'map(select(.address != $closed))' | jq -c --argjson monitors "$([[ -n ${MOVED:-} ]] && cat "$MOVED" || echo "${MONITORS:-[]}")" \
+"clients -j") [[ -z ${NOCLIENTS:-} ]] || ! grep -q "workspace = " "$LOG" || exit 1; { [[ -n ${CLIENTS:-} ]] && echo "$CLIENTS" || echo '[{"address":"0xdef","stableId":"18000020","floating":false,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":[5,5],"size":[800,600],"tags":[]}]'; } | jq -c --arg closed "$([[ -s $LOG ]] && echo "${CLOSED:-}")" 'map(select(.address != $closed))' | jq -c --argjson monitors "$([[ -n ${MOVED:-} ]] && cat "$MOVED" || echo "${MONITORS:-[]}")" \
   --argjson workspaces "${WORKSPACES:-[]}" \
   --arg screens "$(sed -nE 's/^hl.dsp.workspace.move\(\{ workspace = "([0-9]+)", monitor = "([^"]+)".*/\1 \2/p' "$LOG" 2>/dev/null)" \
   --arg moves "$([[ -n ${STUCK:-} ]] || sed -nE 's/^hl.dsp.window.move\(\{ window = "address:(0x[0-9a-f]+)", workspace = "([0-9]+)".*/\1 \2/p' "$LOG" 2>/dev/null)" '
@@ -515,6 +515,7 @@ grep -q 'x = 12, y = 68' "$LOG" || { echo "not placed on the other screen: $(cat
 [[ $(jq -c '."0xdef" | [.box, .workspace]' "$tmp/omasizer-restore.json") == '[[2000,300,500,400],4]' ]] || { echo "origin: $(cat "$tmp/omasizer-restore.json")" >&2; exit 1; }
 rm -f "$tmp/omasizer-restore.json"; : >"$LOG"; "$root/bin/omasizer" --from 2100,300,500,400,9 --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null
 [[ $(jq -c '."0xdef" | [.box, .workspace]' "$tmp/omasizer-restore.json") == '[[2100,300,500,400],9]' ]] || { echo "dragged origin: $(cat "$tmp/omasizer-restore.json")" >&2; exit 1; }
+"$root/bin/omasizer" --from 2100,300,500,400,-1337 --layout "$halves" --span 0 0 0xdef >/dev/null || { echo "a named workspace refused" >&2; exit 1; }
 # A tiled one is noted where it sat in the tiling it left, not in the one it arrives in.
 saved=$CLIENTS; export CLIENTS="$(jq -c '.[0].floating = false' <<<"$CLIENTS")"
 rm -f "$tmp/omasizer-restore.json"; : >"$LOG"; WORKSPACES='[{"id":4,"tiledLayout":"dwindle"},{"id":1,"tiledLayout":"dwindle"}]' "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null
@@ -570,6 +571,9 @@ rm -f "$tmp/omasizer-restore.json"; : >"$LOG"; "$root/bin/omasizer" --monitor DP
 # When it doesn't get there, it is maximized again where it is.
 : >"$LOG"; STUCK=1 "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null 2>&1 && { echo "a stuck maximized window was a success" >&2; exit 1; }
 [[ $(tail -1 "$LOG") == *'mode = "maximized", action = "set"'* ]] || { echo "not maximized again: $(cat "$LOG")" >&2; exit 1; }
+# Nor when Hyprland doesn't say where it is.
+: >"$LOG"; NOCLIENTS=1 "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null 2>&1 && { echo "a lost window was a success" >&2; exit 1; }
+[[ $(tail -1 "$LOG") == *'mode = "maximized", action = "set"'* ]] || { echo "not maximized again unseen: $(cat "$LOG")" >&2; exit 1; }
 # Nor when the workspace has moved to another screen meanwhile.
 cat >"$tmp/moved" <<<"$(jq -c '.[0] |= (.activeWorkspace.id = 5)' <<<"$MONITORS")"
 : >"$LOG"; MOVED="$tmp/moved" "$root/bin/omasizer" --monitor DP-1 --layout "$halves" --span 0 0 0xdef >/dev/null 2>&1 && { echo "a workspace on another screen was a success" >&2; exit 1; }

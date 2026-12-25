@@ -221,6 +221,17 @@ for (const [count, aspect, w, h] of [[7, 0.55, 480, 880], [5, 1.6, 700, 380], [9
   assert.ok(g.columns * (g.width + 12) + (g.columns - 1) * 10 <= w && rows * (g.height + 40) + (rows - 1) * 10 <= h, JSON.stringify(g))
 }
 assert.strictEqual(grid(3, 1, 20, 20).width, 48)
+// The chooser fills its zone while the previews fit there, and grows into the screen, never past it, when not.
+const chooser = (zone, count, aspect) => plain(ctx.chooserBox(zone, [10, 36, 1580, 954], count, aspect, 40, 70, 12, 40, 10, 420, 48, 160))
+assert.deepStrictEqual(chooser([10, 36, 785, 954], 4, 1.6), [10, 36, 785, 954])
+for (const zone of [[10, 950, 1580, 40], [10, 36, 1580, 40], [10, 36, 66, 954], [700, 500, 66, 40]])
+  for (const count of [1, 4, 12, 40]) {
+    const [x, y, w, h] = chooser(zone, count, 1.6), g = grid(count, 1.6, w - 40, h - 70), rows = Math.ceil(count / g.columns)
+    assert.ok(x >= 10 && y >= 36 && x + w <= 1591 && y + h <= 991, JSON.stringify([zone, count, x, y, w, h]))
+    assert.ok(x <= zone[0] && y <= zone[1] && x + w >= zone[0] + zone[2] - 1 && y + h >= zone[1] + zone[3] - 1)
+    assert.ok(g.columns * (g.width + 12) + (g.columns - 1) * 10 <= w - 40 && rows * (g.height + 40) + (rows - 1) * 10 <= h - 70, JSON.stringify([zone, count, g]))
+  }
+assert.deepStrictEqual(plain(ctx.chooserBox([0, 0, 50, 40], null, 4, 1.6, 40, 70, 12, 40, 10, 420, 48, 160)), [0, 0, 50, 40])
 // Up and Down go by row, in the same column, and round past the ends.
 const rowMoves = (columns, count, down) => [...Array(count).keys()].map(i => ctx.previewRow(i, down, columns, count))
 assert.deepStrictEqual(rowMoves(2, 4, true), [2, 3, 0, 1])

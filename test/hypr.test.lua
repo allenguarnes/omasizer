@@ -377,6 +377,12 @@ for _, extra in ipairs({ { floating = false }, { workspace = { id = -98, special
   look(500, 500, 600, 480)
   assert(look(550, 100, 650, 80) == nil and not drag.dragging)
 end
+-- One on a named workspace, whose id is negative, is dragged like any other.
+drag = {}
+dragged = window(500, 500, 400, 300, { workspace = { id = -1337, special = false, visible = true } })
+look(500, 500, 600, 480)
+first, second = look(550, 100, 650, 80)
+assert(first == "start:0x500,500,500,400,300,-1337" and second == "at:0x500,650,80,DP-1")
 -- Another window taking focus mid-drag ends it.
 drag = {}
 dragged = window(500, 500, 400, 300)
