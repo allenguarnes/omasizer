@@ -94,7 +94,7 @@ To **span zones**, press on one zone and drag to another of the same layout befo
 
 ## Settings
 
-Choose **Settings** at the bottom of the menu, or press <kbd>S</kbd>. Settings are grouped in five tabs, and open on the tab you used last. A red dot on a tab means something in it needs fixing before you can save.
+Choose **Settings** at the bottom of the menu, or press <kbd>S</kbd>. Settings are grouped in five tabs, and open on the tab you used last. A red dot on a tab marks something to fix: an invalid size or gap, which keeps you from saving, or keys that are already in use.
 
 <p align="center">
   <img src="docs/screenshots/settings.png" alt="OmaSizer settings on the Behavior tab: the swap switch under The window you place, then the switches for the other windows, the choose-which-windows-go-where options indented under their switch, and the When zones run out choice" width="532">
