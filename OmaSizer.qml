@@ -790,7 +790,6 @@ Item {
       readonly property var monitor: panel.targetMonitor
       readonly property var box: root.assist && root.assistStep < root.assist.free.length
         ? root.assist.zones[root.assist.free[root.assistStep]] : null
-      readonly property real inset: Style.space(8)
 
       Item {
         id: assistKeys
@@ -819,10 +818,10 @@ Item {
           required property int index
           readonly property var zoneBox: root.assist.zones[modelData]
           visible: index > root.assistStep && !!assistView.monitor
-          x: zoneBox[0] - (assistView.monitor ? assistView.monitor.x : 0) + assistView.inset
-          y: zoneBox[1] - (assistView.monitor ? assistView.monitor.y : 0) + assistView.inset
-          width: Math.max(1, zoneBox[2] - assistView.inset * 2)
-          height: Math.max(1, zoneBox[3] - assistView.inset * 2)
+          x: zoneBox[0] - (assistView.monitor ? assistView.monitor.x : 0)
+          y: zoneBox[1] - (assistView.monitor ? assistView.monitor.y : 0)
+          width: Math.max(1, zoneBox[2])
+          height: Math.max(1, zoneBox[3])
           radius: Style.cornerRadius
           // Dark enough to quiet the windows behind, whatever their colour, with a little of the accent.
           color: Util.alpha(Qt.tint(Commons.Color.menu.background, Util.alpha(Commons.Color.menu.selectedText, 0.14)), 0.82)
@@ -834,10 +833,10 @@ Item {
       BorderSurface {
         id: assistCard
         visible: !!assistView.box && !!assistView.monitor
-        x: assistView.box && assistView.monitor ? assistView.box[0] - assistView.monitor.x + assistView.inset : 0
-        y: assistView.box && assistView.monitor ? assistView.box[1] - assistView.monitor.y + assistView.inset : 0
-        width: assistView.box ? Math.max(1, assistView.box[2] - assistView.inset * 2) : 1
-        height: assistView.box ? Math.max(1, assistView.box[3] - assistView.inset * 2) : 1
+        x: assistView.box && assistView.monitor ? assistView.box[0] - assistView.monitor.x : 0
+        y: assistView.box && assistView.monitor ? assistView.box[1] - assistView.monitor.y : 0
+        width: assistView.box ? Math.max(1, assistView.box[2]) : 1
+        height: assistView.box ? Math.max(1, assistView.box[3]) : 1
         radius: Style.cornerRadius
         color: Commons.Color.menu.background
         borderSpec: root.borderSpec
