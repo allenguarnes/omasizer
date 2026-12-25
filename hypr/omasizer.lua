@@ -287,11 +287,14 @@ local function drag_look()
   for _, message in ipairs(ok and { first, second } or {}) do
     pcall(hl.dispatch, hl.dsp.event("omasizer_drag:" .. message))
   end
-  -- Looking often only while something is dragged.
+  -- Looking often only while something is dragged, and then with that timer alone: two looks a
+  -- moment apart, with no frame between them, would take a window held for one let go.
   local fast = drag.dragging == true
   if drag.fast and drag.fast_on ~= fast then
     drag.fast_on = fast
-    pcall(function() drag.fast:set_enabled(fast) end)
+    if pcall(function() drag.fast:set_enabled(fast) end) or not fast then
+      pcall(function() drag.idle:set_enabled(not fast) end)
+    end
   end
 end
 
@@ -299,6 +302,15 @@ local function drag_tick()
   local look = _G.omasizer_drag_look
   if look then
     look()
+  end
+end
+
+-- A look when a window gets the focus. The one already watched is left to the timers.
+local function drag_focus()
+  local drag = _G.omasizer_drag
+  local ok, window = pcall(hl.get_active_window)
+  if drag and ok and window and window.address ~= drag.address then
+    drag_tick()
   end
 end
 
@@ -314,13 +326,13 @@ function M.watch_drags(on)
     drag.fast:set_enabled(false)
     -- And a look as soon as a window gets the focus: pressing the titlebar of one without it gives
     -- it that, and by the timer's next look the window may have left its place.
-    pcall(function() drag.focus = hl.on("window.active", drag_tick) end)
+    pcall(function() drag.focus = hl.on("window.active", drag_focus) end)
   elseif drag then
     if not on then
       forget_drag(drag, nil)
     end
     drag.fast_on = on == true and drag.dragging == true
-    pcall(function() drag.idle:set_enabled(on == true) end)
+    pcall(function() drag.idle:set_enabled(on == true and not drag.fast_on) end)
     pcall(function() drag.fast:set_enabled(drag.fast_on) end)
   end
 end

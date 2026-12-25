@@ -504,7 +504,11 @@ if [[ -n $on_monitor ]]; then
     fi
     [[ -n $from ]] || from=$(jq -c '[.at[0], .at[1], .size[0], .size[1]]' <<<"$client")
     # Where it sat in the tiling is on the screen it leaves.
-    if [[ $floating != true ]]; then tiled_spot=$(tiled_snapshot) || tiled_spot=null; fi
+    # If that can't be read, at least the screen is noted: read later, it would be the wrong one.
+    if [[ $floating != true ]]; then
+      tiled_spot=$(tiled_snapshot) || tiled_spot=null
+      [[ $tiled_spot != null ]] || tiled_spot=$(jq -c --arg monitor "$monitor_name" '{ layout: null, workspace: .workspace.id, monitor: $monitor }' <<<"$client")
+    fi
     if send_to "$there"; then locate; fi
     if [[ $monitor_name != "$on_monitor" ]]; then
       echo "omasizer: the window did not reach $on_monitor" >&2

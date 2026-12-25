@@ -457,6 +457,22 @@ do
   active.at, at = { x = 500, y = 420 }, { x = 700, y = 400 }
   timers[1].fn()
   assert(events[1] == "omasizer_drag:start:0x500,500,500,400,300,1", events[1])
+  -- Dragged, only the fast timer looks, also when the settings change meanwhile: two looks with no
+  -- frame between them would take the window for let go. So would one for a focus it already has.
+  assert(timers[2].enabled and not timers[1].enabled)
+  M.register("", nil, "", "snap", "", "", true)
+  assert(timers[2].enabled and not timers[1].enabled)
+  events = {}
+  for _ = 1, 3 do
+    at = { x = at.x + 4, y = at.y }
+    focused[1]()
+  end
+  assert(#events == 0 and _G.omasizer_drag.dragging)
+  -- Another window getting it ends the drag.
+  local held = active
+  active = window(10, 10, 100, 100)
+  focused[1]()
+  assert(events[1] == "omasizer_drag:end:" .. held.address and timers[1].enabled and not timers[2].enabled)
   hl.get_active_window = function() return nil end
   timers[1].fn()
   events = {}
