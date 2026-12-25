@@ -432,7 +432,7 @@ tiled_on() {
 # then fills the screen whatever its width). Dwindle: the window's box and those of the
 # other tiled windows. Any other layout only notes its name, and Restore just tiles the window.
 tiled_snapshot() {
-  local ws layout direction notes
+  local ws layout direction notes fills
   ws=$(jq '.workspace.id // 0' <<<"$client")
   # On a named workspace only its screen is noted: Restore tiles the window there.
   if [[ ! $ws =~ ^[1-9][0-9]*$ ]]; then
@@ -442,28 +442,50 @@ tiled_snapshot() {
   layout=$(hyprctl workspaces -j | jq -r --argjson ws "$ws" 'first(.[] | select(.id == $ws) | .tiledLayout // "") // ""') || layout=""
   direction=$(hyprctl getoption scrolling:direction -j 2>/dev/null | jq -r '.str // "right"') || direction=right
   notes=$(jq -c 'if type == "object" then [.[] | objects] | sort_by(-(.seq // 0)) | map(.tiled | objects | select(.layout == "scrolling")) else [] end' "$places" 2>/dev/null) || notes='[]'
-  tiled_on "$ws" | jq -c --arg a "$address" --argjson ws "$ws" --argjson notes "${notes:-[]}" --arg layout "$layout" --arg direction "$direction" \
+  fills=$(hyprctl getoption scrolling:fullscreen_on_one_column -j 2>/dev/null | jq '(.bool == false or .int == 0) | not' 2>/dev/null) || fills=true
+  tiled_on "$ws" | jq -c --arg a "$address" --argjson ws "$ws" --argjson notes "${notes:-[]}" --argjson fills "${fills:-true}" --arg layout "$layout" --arg direction "$direction" \
     --arg monitor "$monitor_name" \
     --arg gaps_in "$(option_numbers general:gaps_in)" --arg gaps_out "$(option_numbers general:gaps_out)" \
     --argjson border "$border_px" --argjson area "[$area_x, $area_y, $area_w, $area_h]" '
     def sides: [splits(" +") | select(. != "") | tonumber] | if length == 1 then [.[0], .[0], .[0], .[0]] elif length == 2 then [.[0], .[1], .[0], .[1]] else . end;
     def box: [.at[0], .at[1], .size[0], .size[1]];
     def who: { address, stableId: (.stableId | tostring) };
+    def same($w): .address == $w.address and .stableId == $w.stableId;
+    def holding($w): first(range(length) as $c | select(any(.[$c][]; same($w))) | $c) // null;
+    # The columns with those of an earlier note put back where they were among them: windows that
+    # left before this one, so that it finds its place whichever of them is restored first.
+    def with_left($old): reduce range($old | length) as $c (.;
+      . as $cols
+      | [$old[$c][] | . as $w | select($cols | holding($w) == null)] as $gone
+      | if ($gone | length) == 0 then .
+        else (first($old[$c][] | . as $w | $cols | holding($w) | numbers) // null) as $shared
+          | (first(range($c - 1; -1; -1) as $i | $old[$i][] | . as $w | $cols | holding($w) | numbers) // null) as $left
+          | (first(range($c + 1; $old | length) as $i | $old[$i][] | . as $w | $cols | holding($w) | numbers) // null) as $right
+          | if $shared != null then
+              reduce $gone[] as $g (.; .[$shared] |= (. as $col
+                | ([$old[$c][] | same($g)] | index(true)) as $row
+                | (first($old[$c][$row + 1:][] | . as $w | first(range($col | length) as $r | select($col[$r] | same($w)) | $r)) // ($col | length)) as $at
+                | $col[:$at] + [$g] + $col[$at:]))
+            else (if $left != null then $left + 1 elif $right != null then $right else length end) as $at
+              | .[:$at] + [$gone] + .[$at:] end end);
     . as $tiled
     | (first($tiled[] | select(.address == $a)) // null) as $me
     | if $me == null then null
       elif $layout == "scrolling" and $direction == "right" then
         ($tiled | group_by(.at[0]) | sort_by(.[0].at[0]) | map(sort_by(.at[1]))) as $cols
-        | first(range($cols | length) as $c | select(any($cols[$c][]; .address == $a)) | $c) as $col
         | ($gaps_in | sides) as [$it, $ir, $ib, $il] | ($gaps_out | sides) as [$ot, $or, $ob, $ol]
+        | [$notes[] | select(.workspace == $ws and (.columns | type) == "array")] as $before
         # A column alone can fill the screen, whatever width it has: then it is the one noted last,
         # when a window left the columns beside it.
-        | def width: who as $w | if ($cols | length) > 1
-              then (.size[0] + $il + $ir + 2 * $border) / ($area[2] - $ol - $or) * 1000 | round / 1000 | [[., 1] | min, 0.1] | max
-              else first($notes[] | select(.workspace == $ws) | .columns[]?[]? | select({ address, stableId } == $w) | .width | numbers) // null end;
-          { layout: "scrolling", workspace: $ws, monitor: $monitor, columns: ($cols | map(map(who + { width: width }))), column: $col,
-            row: first(range($cols[$col] | length) as $r | select($cols[$col][$r].address == $a) | $r),
-            width: ($me | width) }
+        | def width: who as $w
+            | ((.size[0] + $il + $ir + 2 * $border) / ($area[2] - $ol - $or) * 1000 | round / 1000 | [[., 1] | min, 0.1] | max) as $share
+            | if ($cols | length) > 1 or $share < 0.99 then $share
+              else first($before[].columns[][] | select(same($w)) | .width | numbers) // (if $fills then null else $share end) end;
+          ($me | who + { width: width }) as $mine
+        | ($cols | map(map(who + { width: width })) | with_left($before[0].columns // [])) as $all
+        | ($all | holding($mine)) as $col
+        | { layout: "scrolling", workspace: $ws, monitor: $monitor, columns: $all, column: $col,
+            row: ($all[$col] | map(same($mine)) | index(true)), width: $mine.width }
       elif $layout == "dwindle" then
         { layout: "dwindle", workspace: $ws, monitor: $monitor, area: $area, box: ($me | box), others: [$tiled[] | select(.address != $a) | who + { box: box }] }
       else { layout: $layout, workspace: $ws, monitor: $monitor } end' 2>/dev/null || echo null

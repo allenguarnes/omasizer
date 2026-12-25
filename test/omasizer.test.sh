@@ -23,6 +23,7 @@ case "$1 $2" in
   | reduce ($moves | splits("\n") | select(. != "") | split(" ")) as [$a, $ws] (.; map(if .address != $a then . else
     .workspace = { id: ($ws | tonumber), name: $ws } | .monitor = (first($monitors[] | select(.activeWorkspace.id == ($ws | tonumber) or .name == $on[$ws]) | .id) // .monitor) end))' ;;
 "workspaces -j") [[ -z ${NOWS:-} ]] || exit 1; echo "${WORKSPACES:-[]}" ;;
+"getoption scrolling:fullscreen_on_one_column") echo "${FILLS:-{\"bool\":true\}}" ;;
 "getoption scrolling:direction") echo '{"str":"right"}' ;;
 "monitors -j") [[ -z ${NOMONITORS:-} ]] || ! grep -q "workspace = " "$LOG" || exit 1; [[ -n ${MONITORS:-} ]] && echo "$MONITORS" || echo '[{"id":0,"x":0,"y":0,"width":3200,"height":2000,"scale":1.6666666,"transform":0,"reserved":[0,26,0,0]}]' ;;
 "getoption general:gaps_out") echo '{"css":"10 10 10 10"}' ;;
@@ -702,6 +703,22 @@ rm -f "$tmp/omasizer-restore.json"
 CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x111 18000021 631,38 850,1150)]" run --zone 0 0 0.5 1 0xdef >/dev/null
 CLIENTS="[$(win 0xdef 12 38 941 1150 | jq -c '.stableId = "18000020"'),$(tiled 0x111 18000099 17,38 1886,1150)]" run --zone 0.5 0 0.5 1 0x111 >/dev/null
 [[ $(jq -c '."0x111".tiled.width' "$tmp/omasizer-restore.json") == null ]] || { echo "another window's width: $(cat "$tmp/omasizer-restore.json")" >&2; exit 1; }
+# Unless Hyprland leaves a column alone at its width: then that is it.
+for option in '1886 {"bool":false} 1' '600 {"bool":true} 0.323'; do
+  read -r wide FILLS want <<<"$option"; export FILLS
+  rm -f "$tmp/omasizer-restore.json"
+  CLIENTS="[$(tiled 0x111 18000021 17,38 "$wide,1150")]" run --zone 0.5 0 0.5 1 0x111 >/dev/null
+  [[ $(jq -c '."0x111".tiled.width' "$tmp/omasizer-restore.json") == "$want" ]] || { echo "lone column's width: $(cat "$tmp/omasizer-restore.json")" >&2; exit 1; }
+done
+unset FILLS
+# Windows that left before are kept in the columns, each where it was, in a shared one too: whichever
+# is restored first, the others still find their place.
+rm -f "$tmp/omasizer-restore.json"
+out() { win "$1" 12 38 941 1150 | jq -c '.stableId = "'"$2"'"'; }
+CLIENTS=$columns run --zone 0 0 0.5 1 0x111 >/dev/null
+CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(out 0x111 18000021),$(tiled 0x222 18000022 631,38 600,1150)]" run --zone 0.5 0 0.5 1 0xdef >/dev/null
+CLIENTS="[$(out 0xdef 18000020),$(out 0x111 18000021),$(tiled 0x222 18000022 17,38 1886,1150)]" run --zone 0.5 0 0.5 1 0x222 >/dev/null
+[[ $(jq -c '."0x222".tiled | [[.columns[] | map(.address)], .column, .row]' "$tmp/omasizer-restore.json") == '[[["0xdef"],["0x111","0x222"]],1,1]' ]] || { echo "columns that left: $(jq -c '."0x222"' "$tmp/omasizer-restore.json")" >&2; exit 1; }
 rm -f "$tmp/omasizer-restore.json"
 CLIENTS=$columns run --zone 0 0 0.5 1 0xdef >/dev/null
 CLIENTS=$columns run --zone 0.5 0 0.5 1 0x222 >/dev/null
