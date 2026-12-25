@@ -244,7 +244,8 @@ function gapSides(value) {
 function monitorArea(monitor) {
   if (!monitor || !(monitor.scale > 0) || !(monitor.width > 0) || !(monitor.height > 0)) return null
   var px = Number(monitor.transform) % 2 === 1 ? [monitor.height, monitor.width] : [monitor.width, monitor.height]
-  var r = Array.isArray(monitor.reserved) && monitor.reserved.length === 4 ? monitor.reserved.map(Number) : [0, 0, 0, 0]
+  // A list from Quickshell's lastIpcObject is no JavaScript array: Array.isArray says false for it.
+  var r = monitor.reserved && monitor.reserved.length === 4 ? Array.prototype.map.call(monitor.reserved, Number) : [0, 0, 0, 0]
   return [(Number(monitor.x) || 0) + r[0], (Number(monitor.y) || 0) + r[1],
     Math.floor(px[0] / monitor.scale) - r[0] - r[2], Math.floor(px[1] / monitor.scale) - r[1] - r[3]]
 }

@@ -70,6 +70,14 @@ assert(M.target({ window(100, 100, 400, 300, { pinned = true, workspace = { id =
 -- Pinned windows and the shown special workspace stack above the rest, wherever they are listed.
 local scratch = window(150, 50, 400, 300, { workspace = { id = -98, visible = true, special = true } })
 assert(M.target({ scratch, a }, 200, 85, 30, 10) == nil)
+-- There too a floating window is above a tiled one, whatever the list order: over its content and its edge.
+local special = { id = -98, visible = true, special = true }
+local above = window(100, 100, 400, 300, { workspace = special })
+local under = window(50, 90, 900, 600, { floating = false, workspace = special })
+assert(M.target({ above, under }, 200, 95, 30, 10) == above)
+assert(M.target({ above, under }, 200, 85, 30, 10) == above)
+assert(M.target({ under, above }, 200, 85, 30, 10) == above)
+assert(M.target({ under, a }, 45, 300, 30, 10) == under)     -- and its tiled ones above the workspace behind it
 local pip = window(150, 50, 400, 300, { pinned = true })
 assert(M.target({ pip, scratch, a }, 200, 85, 30, 10) == nil)
 
@@ -316,11 +324,29 @@ look(640, 100, 790, 79)
 look(640, 100, 800, 90)
 assert(look(640, 100, 900, 300) == "drop:0x500,790,79,DP-1")
 assert(look(640, 100, 950, 300) == nil)
+-- Pulled away fast, the window lags too far behind the pointer to tell at first: the drag still
+-- starts from the place it left. Moved by something else meanwhile, it starts from there.
+do
+  local fast, w = {}, window(12, 68, 400, 300)
+  local function see(wx, wy, cx, cy)
+    w.at = { x = wx, y = wy }
+    return M.drag_step(fast, w, { x = cx, y = cy }, top)
+  end
+  assert(see(12, 68, 262, 353) == nil)
+  assert(see(12, 68, 262, 353) == nil)
+  assert(see(48, 392, 330, 700) == nil and not fast.dragging)
+  assert(see(148, 492, 430, 800) == "start:0x12,12,68,400,300" and fast.dragging)
+  fast = {}
+  see(12, 68, 262, 353)
+  assert(see(300, 400, 262, 353) == nil)                      -- placed, the pointer still
+  assert(see(340, 440, 302, 393) == "start:0x12,300,400,400,300")
+end
 -- Let go out of the band: the drag just ends.
 assert(look(690, 400, 1000, 600) == "start:0x500,640,100,400,300")
 assert(look(690, 400, 1100, 700) == "end:0x500" and not drag.dragging)
 -- A drag that starts in the band says so first, then where it is.
 assert(look(740, 400, 1150, 380) == nil and not drag.dragging)
+assert(look(740, 400, 1150, 380) == nil and not drag.dragging)  -- at rest there
 first, second = look(790, 50, 1200, 30)
 assert(first == "start:0x500,740,400,400,300" and second == "at:0x500,1200,30,DP-1")
 -- After a drop OmaSizer moves the window, the pointer staying put: that ends a drag too.

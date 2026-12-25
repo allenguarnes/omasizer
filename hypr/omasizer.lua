@@ -63,12 +63,13 @@ end
 -- then the shown special workspace, then fullscreen ones, then floating ones, which
 -- Hyprland lists bottom to top, then tiled ones, which it always draws below those. A
 -- fullscreen window counts above every floating one, whatever the list order, so a
--- right-click in a fullscreen app is never taken for a titlebar's.
+-- right-click in a fullscreen app is never taken for a titlebar's. On the special
+-- workspace too, tiled windows are below the floating ones.
 local function stack_tier(window)
   if window.pinned then
     return 3
   elseif window.workspace and window.workspace.special then
-    return 2
+    return (window.floating or (window.fullscreen or 0) ~= 0) and 2 or 1.75
   elseif (window.fullscreen or 0) ~= 0 then
     return 1.5
   elseif not window.floating then
@@ -176,6 +177,7 @@ end
 local function forget_drag(drag, address)
   drag.address, drag.dragging, drag.reported, drag.held = address, false, false, nil
   drag.still, drag.px, drag.py = 0, nil, nil
+  drag.rest_x, drag.rest_y = nil, nil
 end
 
 -- One look: `drag` keeps what the last one saw. Returns the events to send, if any: at most two.
@@ -198,13 +200,20 @@ function M.drag_step(drag, window, cursor, monitor)
   drag.x, drag.y, drag.w, drag.h, drag.cx, drag.cy = x, y, w, h, cursor.x, cursor.y
   local started = nil
   if not drag.dragging then
+    -- Where the window last stood still. Pulled away fast, it can be too far behind the pointer
+    -- for the first look or two to tell a drag, and has left its place by the one that does.
+    if not (moved and pointed) or resized then
+      drag.rest_x, drag.rest_y = x, y
+    elseif not drag.rest_x then
+      drag.rest_x, drag.rest_y = x - dx, y - dy
+    end
     if not (moved and pointed and not resized and math.abs(dx - mx) <= M.DRAG_SLOP and math.abs(dy - my) <= M.DRAG_SLOP) then
       return nil
     end
     drag.dragging, drag.reported, drag.held = true, false, nil
     -- Where the window was before the drag: the place it leaves.
     started = string.format("start:%s,%d,%d,%d,%d", drag.address,
-      math.floor(x - dx + 0.5), math.floor(y - dy + 0.5), math.floor(w + 0.5), math.floor(h + 0.5))
+      math.floor(drag.rest_x + 0.5), math.floor(drag.rest_y + 0.5), math.floor(w + 0.5), math.floor(h + 0.5))
   elseif resized or (moved and not pointed) then
     -- Resized, or moved by something else: no drag any more.
     forget_drag(drag, drag.address)

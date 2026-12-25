@@ -75,6 +75,8 @@ assert.deepStrictEqual(plain(ctx.gapSides(null)), [0, 0, 0, 0])
 const g95 = { x: 0, y: 0, width: 7680, height: 2160, scale: 1.6, transform: 0, reserved: [0, 24, 0, 0] }
 assert.deepStrictEqual(plain(ctx.monitorArea(g95)), [0, 24, 4800, 1326])
 assert.deepStrictEqual(plain(ctx.monitorArea({ x: 4800, y: 100, width: 1200, height: 1920, scale: 1, transform: 1, reserved: [0, 0, 0, 0] })), [4800, 100, 1920, 1200])
+// Quickshell's lastIpcObject holds the reserved space in a list that is no JavaScript array.
+assert.deepStrictEqual(plain(ctx.monitorArea({ ...g95, reserved: { 0: 0, 1: 24, 2: 0, 3: 0, length: 4 } })), [0, 24, 4800, 1326])
 assert.strictEqual(ctx.monitorArea({ width: 0, height: 0, scale: 1 }), null)
 assert.strictEqual(ctx.monitorArea(null), null)
 const area = [0, 24, 4800, 1326]

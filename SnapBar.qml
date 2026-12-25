@@ -24,16 +24,23 @@ Scope {
   readonly property var settings: root.service ? root.service.settings : null
   readonly property var layouts: root.settings ? root.settings.layouts : []
   readonly property bool hoverWanted: !!root.settings && root.settings.snapBarHover
-    && !!Hyprland.focusedMonitor && Hyprland.focusedMonitor.name === root.screenName
+    && !!Hyprland.focusedMonitor && Hyprland.focusedMonitor.name === root.screenName && !root.covered
+  // A fullscreen app fills this screen: the top edge is its own. A maximized window leaves the bar be.
+  readonly property bool covered: {
+    var monitor = root.screen ? Hyprland.monitorFor(root.screen) : null
+    var workspace = monitor ? monitor.activeWorkspace : null
+    return !!workspace && workspace.toplevels.values.some(function(t) { return !!t && !!t.wayland && t.wayland.fullscreen })
+  }
+  onHoverWantedChanged: if (!root.hoverWanted) root.hoverOpen = false
   // A window is being dragged, anywhere: the bar shows where to take it.
   readonly property bool dragUnderway: !!root.service && root.service.dragging !== ""
 
   // A window dragged near the top of this screen: its address, the pointer in this screen's
-  // coordinates, and when the service heard of it; or null.
+  // coordinates; or null.
   readonly property var dragPoint: {
     var drag = root.service ? root.service.drag : null
     if (!drag || drag.monitor !== root.screenName || !root.screen) return null
-    return { address: drag.address, x: drag.x - root.screen.x, y: drag.y - root.screen.y, time: drag.time }
+    return { address: drag.address, x: drag.x - root.screen.x, y: drag.y - root.screen.y }
   }
   property bool hoverOpen: false
   property bool dragOpen: false
@@ -102,35 +109,6 @@ Scope {
     return null
   }
 
-  // The pointer showing up over the strip just where it last held the dragged window: Hyprland
-  // gave it back without a move, so the window was let go there, unless it moves on with it.
-  // Showing up anywhere else, it moved without the window, and the hook will tell.
-  // While the strip opens, its input area grows under the pointer, and the pointer can show up
-  // over it mid-drag: that says nothing yet.
-  property real cameAt: 0
-  property real openedAt: 0
-  onDragOpenChanged: if (root.dragOpen) root.openedAt = Date.now()
-  function pointerCame(x, y) {
-    var point = root.dragPoint
-    if (Date.now() - root.openedAt < 300) return
-    if (!point || Math.abs(x - point.x) > 2.5 || Math.abs(y - point.y) > 2.5) {
-      letGo.stop()
-      return
-    }
-    if (letGo.running) return
-    root.cameAt = Date.now()
-    letGo.start()
-  }
-
-  Timer {
-    id: letGo
-    interval: 150
-    onTriggered: {
-      var point = root.dragPoint
-      if (root.dragOpen && point && point.time < root.cameAt && root.service) root.service.letGo(point.address)
-    }
-  }
-
   Timer {
     id: collapse
     interval: 220
@@ -145,7 +123,7 @@ Scope {
       var hit = root.pick(x - root.screen.x, y - root.screen.y)
       root.dragOpen = false
       root.picked = null
-      if (hit) root.service.place(hit.layout, hit.zone, address)
+      if (hit) root.service.place(hit.layout, hit.zone, address, root.screenName)
     }
   }
 
@@ -224,15 +202,13 @@ Scope {
       hoverEnabled: true
       onEntered: {
         collapse.stop()
-        var p = mapToItem(null, mouseX, mouseY)
-        if (root.dragOpen) root.pointerCame(p.x, p.y)
-        else if (root.hoverWanted) root.hoverOpen = true
+        if (!root.dragOpen && root.hoverWanted) root.hoverOpen = true
       }
       onExited: if (!root.dragOpen) collapse.restart()
       onPositionChanged: function(mouse) {
+        if (root.dragOpen) return
         var p = mapToItem(null, mouse.x, mouse.y)
-        if (root.dragOpen) root.pointerCame(p.x, p.y)
-        else root.picked = root.pick(p.x, p.y)
+        root.picked = root.pick(p.x, p.y)
       }
       onClicked: function(mouse) {
         if (root.dragOpen) return
@@ -241,7 +217,7 @@ Scope {
         if (!hit || !root.service) return
         root.hoverOpen = false
         root.picked = null
-        root.service.place(hit.layout, hit.zone, "")
+        root.service.place(hit.layout, hit.zone, "", root.screenName)
       }
     }
   }

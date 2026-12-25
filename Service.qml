@@ -73,28 +73,30 @@ Item {
     return Presets.moveConflict(root.binds, growKeys)
   }
 
-  // A bar saw the pointer come back while a window was dragged over it: the window was let go.
   // The settings tab last open, to open again next time, while the shell runs.
   property int settingsTab: 0
 
-  // Where the window being dragged was before: { address, box: [x, y, width, height] }.
+  // Where the window being dragged was before: { address, box: [x, y, width, height] }. It stands
+  // until the hook says the drag is over: a window let go and grabbed again before the pointer
+  // moves off it is still on the same drag there, and gets no new start.
   property var dragFrom: null
 
+  // Hyprland focused the dragged window again near the top of a screen: it was let go there.
   function letGo(address) {
     var drag = root.drag
     if (!drag || drag.address !== address) return
     root.dropped(drag.address, drag.x, drag.y, drag.monitor)
     root.drag = null
-    root.dragFrom = null
     root.dragging = ""
   }
 
-  // Puts a window in a zone of the layout at `layoutIndex`; without an address, the focused one.
+  // Puts a window in a zone of the layout at `layoutIndex`, on the screen whose bar it was picked
+  // from; without an address, the focused one.
   // With "Choose which windows go where" on, bin/omasizer may offer to choose which windows go in
   // the layout's other zones: then the menu opens to ask, the window already in its zone.
   property var asking: null
 
-  function place(layoutIndex, zone, address) {
+  function place(layoutIndex, zone, address, monitor) {
     var layout = root.settings.layouts[layoutIndex]
     if (!layout || !(zone >= 0 && zone < layout.zones.length) || (address && !/^0x[0-9a-f]+$/.test(address))) return
     var ask = root.settings.assist && layout.zones.length > 1
@@ -105,6 +107,7 @@ Item {
     }
     // A window dropped from the bar leaves the place it was dragged from, not the one it was let go at.
     var from = address && root.dragFrom && root.dragFrom.address === address ? root.dragFrom.box : null
+    if (/^[A-Za-z0-9_.:-]+$/.test(monitor || "")) command.splice(1, 0, "--monitor", monitor)
     if (from) command.splice(1, 0, "--from", from.join(","))
     command = command.concat(["--layout", JSON.stringify(layout.zones), "--span", String(zone), String(zone)])
     if (address) command.push(address)
@@ -322,7 +325,8 @@ Item {
     // A minimized window chosen for a zone comes back from the dock in its own zone: it must
     // not settle into another one, as a window the dock brings back would.
     var last = String(next.command[next.command.length - 1] || "").replace(/^0x/, "")
-    if (next.command.indexOf("--alone") >= 0 && root.minimized[last]) root.placing[last] = true
+    runner.placing = next.command.indexOf("--alone") >= 0 && root.minimized[last] ? last : ""
+    if (runner.placing) root.placing[last] = true
     runner.tag = next.tag
     runner.ends = 0
     runner.pending = true
@@ -333,6 +337,8 @@ Item {
   Process {
     id: runner
     property string tag: ""
+    // The minimized window it brings back, if any.
+    property string placing: ""
     // A run is over once it has exited and its output has ended, in either order.
     property int ends: 0
     property bool pending: false
@@ -345,6 +351,8 @@ Item {
     function ended() {
       if (++runner.ends < 2) return
       runner.pending = false
+      // Still in the dock, it never came back: it settles as usual when the dock restores it.
+      if (runner.placing) delete root.placing[runner.placing]
       if (runner.tag) root.answered(runner.tag, runnerOutput.text)
       Qt.callLater(root.runNext)
     }
@@ -387,7 +395,7 @@ Item {
         var said = /^omasizer_drag:(at|away|drop|end):(0x[0-9a-f]+)(?:,(-?[0-9]+),(-?[0-9]+),([^,]*))?$/.exec(String(event.data || ""))
         var placed = said && (said[1] === "at" || said[1] === "drop")
         if (said && root.settings.snapBar && placed === (said[3] !== undefined)) {
-          var told = placed ? { address: said[2], x: Number(said[3]), y: Number(said[4]), monitor: said[5], time: Date.now() } : null
+          var told = placed ? { address: said[2], x: Number(said[3]), y: Number(said[4]), monitor: said[5] } : null
           if (said[1] === "at") {
             root.dragging = said[2]
             root.drag = told
@@ -410,7 +418,6 @@ Item {
             root.letGo(focused)
           } else {
             root.dragging = ""
-            root.dragFrom = null
           }
         }
       }
