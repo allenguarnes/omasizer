@@ -127,6 +127,11 @@ Item {
     root.run(command, tag)
   }
 
+  // The menu opened meanwhile: the answer still to come is for a choice the user has left.
+  function forgetAsking() {
+    root.asking = null
+  }
+
   onAnswered: function(tag, output) {
     var asking = root.asking
     if (!asking || tag !== asking.tag) return

@@ -210,7 +210,7 @@ nearly(ctx.previewAspect([{ width: 500, height: 1000 }, { width: 1000, height: 5
 nearly(ctx.previewAspect([{ width: 100, height: 1000 }]), 0.5)
 nearly(ctx.previewAspect([{ width: 3000, height: 100 }]), 2)
 for (const none of [[], null, [{}], [{ width: 0, height: 5 }]]) nearly(ctx.previewAspect(none), 1.6)
-const grid = (count, aspect, w, h) => plain(ctx.previewGrid(count, aspect, w, h, 12, 40, 10, 420, 48))
+const grid = (count, aspect, w, h) => plain(ctx.previewGrid(count, aspect, w, h, 12, 40, 10, 420))
 assert.deepStrictEqual(grid(4, 0.55, 480, 880), { columns: 2, width: 217, height: 394 })   // tall windows, tall zone: two by two
 assert.deepStrictEqual(grid(1, 1.6, 1500, 900), { columns: 1, width: 420, height: 262 })    // never longer than 420
 assert.deepStrictEqual(grid(1, 0.5, 1500, 900), { columns: 1, width: 210, height: 420 })    // either way
@@ -220,7 +220,9 @@ for (const [count, aspect, w, h] of [[7, 0.55, 480, 880], [5, 1.6, 700, 380], [9
   const g = grid(count, aspect, w, h), rows = Math.ceil(count / g.columns)
   assert.ok(g.columns * (g.width + 12) + (g.columns - 1) * 10 <= w && rows * (g.height + 40) + (rows - 1) * 10 <= h, JSON.stringify(g))
 }
-assert.strictEqual(grid(3, 1, 20, 20).width, 48)
+assert.strictEqual(grid(3, 1, 20, 20).width, 1)
+// Many tall windows on a small screen: smaller previews, rather than past its edge.
+{ const g = grid(26, 0.5, 780, 434), rows = Math.ceil(26 / g.columns); assert.ok(g.width > 20 && rows * (g.height + 40) + (rows - 1) * 10 <= 434, JSON.stringify(g)) }
 // The chooser fills its zone while the previews fit there, and grows into the screen, never past it, when not.
 const chooser = (zone, count, aspect) => plain(ctx.chooserBox(zone, [10, 36, 1580, 954], count, aspect, 40, 70, 12, 40, 10, 420, 48, 160))
 assert.deepStrictEqual(chooser([10, 36, 785, 954], 4, 1.6), [10, 36, 785, 954])

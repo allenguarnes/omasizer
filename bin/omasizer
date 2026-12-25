@@ -3,7 +3,7 @@
 # Resize the focused (or given) Hyprland window to a size, or place it in a zone.
 #   omasizer <width> <height> [window-address]
 #   omasizer [--layout <zones-json>] --zone <x> <y> <width> <height> [window-address]
-#   omasizer [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json>]] --layout <zones-json> --span <first> <last> [window-address]
+#   omasizer [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json> [--offered <addresses-json>]]] --layout <zones-json> --span <first> <last> [window-address]
 #   omasizer --move <left|right|up|down> <layouts-json> [window-address]
 #   omasizer --grow <left|right|up|down> <layouts-json> [window-address]
 #   omasizer --restore [window-address]
@@ -69,7 +69,8 @@
 # the window so it shows in its zone; a minimized one comes back from the dock first.
 # --reflow reflows as if the setting were on. After the choosing, --chosen names the windows
 # chosen for a zone: they keep it, and every other window, in a zone of the layout or not,
-# goes where the overflow setting says.
+# goes where the overflow setting says; --offered names the windows there were to choose from, so
+# one that opened since is left be.
 #
 # --span places the window across zones <first> to <last> of the layout (indices
 # from 0): it fills the smallest rectangle holding both. --grow keeps the zone the
@@ -103,7 +104,7 @@ fi
 usage() {
   echo "Usage: omasizer <width> <height> [window-address]" >&2
   echo "       omasizer [--layout <zones-json>] --zone <x> <y> <width> <height> [window-address]" >&2
-  echo "       omasizer [--from <x,y,width,height[,workspace]>] [--monitor <name>] [--expect <stable-id>,<workspace>] [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json>]] --layout <zones-json> --span <first> <last> [window-address]" >&2
+  echo "       omasizer [--from <x,y,width,height[,workspace]>] [--monitor <name>] [--expect <stable-id>,<workspace>] [--assist <always|crowded> [--minimized] | --alone | --reflow [--chosen <addresses-json> [--offered <addresses-json>]]] --layout <zones-json> --span <first> <last> [window-address]" >&2
   echo "       omasizer --move <left|right|up|down> <layouts-json> [window-address]" >&2
   echo "       omasizer --grow <left|right|up|down> <layouts-json> [window-address]" >&2
   echo "       omasizer --restore [window-address]" >&2
@@ -180,7 +181,7 @@ if [[ ${1:-} == --expect ]]; then
 fi
 
 # At most one of these, and only with --layout and --span.
-assist="" assist_minimized="" alone="" force_reflow="" chosen="null"
+assist="" assist_minimized="" alone="" force_reflow="" chosen="null" offered="null"
 case ${1:-} in
 --assist)
   [[ ${2:-} =~ ^(always|crowded)$ ]] || usage
@@ -197,6 +198,12 @@ case ${1:-} in
     jq -e 'type == "array" and all(.[]; type == "string" and test("^0x[0-9a-f]+$"))' <<<"$chosen" >/dev/null 2>&1 || usage
     chosen=$(jq -c . <<<"$chosen")
     shift 2
+    if [[ ${1:-} == --offered ]]; then
+      offered=${2:-}
+      jq -e 'type == "array" and all(.[]; type == "string" and test("^0x[0-9a-f]+$"))' <<<"$offered" >/dev/null 2>&1 || usage
+      offered=$(jq -c . <<<"$offered")
+      shift 2
+    fi
   fi
   ;;
 esac
@@ -447,7 +454,7 @@ tiled_snapshot() {
               then ($me.size[0] + $il + $ir + 2 * $border) / ($area[2] - $ol - $or) * 1000 | round / 1000 | [[., 1] | min, 0.1] | max
               else null end) }
       elif $layout == "dwindle" then
-        { layout: "dwindle", workspace: $ws, monitor: $monitor, box: ($me | box), others: [$tiled[] | select(.address != $a) | who + { box: box }] }
+        { layout: "dwindle", workspace: $ws, monitor: $monitor, area: $area, box: ($me | box), others: [$tiled[] | select(.address != $a) | who + { box: box }] }
       else { layout: $layout, workspace: $ws, monitor: $monitor } end' 2>/dev/null || echo null
 }
 
@@ -787,8 +794,8 @@ fi
 if [[ $switched == true ]]; then
   clients=$(hyprctl clients -j) || clients='[]'
   workspace=$(jq '.workspace.id // null' <<<"$client")
-  others=$(jq -c --arg a "$address" --argjson ws "$workspace" '
-    map(select(.address != $a and .workspace.id == $ws and .floating and .fullscreen == 0 and (.pinned | not)
+  others=$(jq -c --arg a "$address" --argjson ws "$workspace" --argjson offered "$offered" '
+    map(select(.address != $a and ($offered == null or (.address | IN($offered[]))) and .workspace.id == $ws and .floating and .fullscreen == 0 and (.pinned | not)
       and .mapped != false and .hidden != true))' <<<"$clients") || others='[]'
   # The windows minimized from this workspace, waiting in the dock: offered only with --minimized.
   parked='[]'
@@ -987,7 +994,16 @@ tile_back() {
       '$spot | type == "object" and .workspace == $ws and .layout == $layout' >/dev/null 2>&1; then
     case $layout in
     scrolling) [[ $(jq -r '.columns | type' <<<"$spot") == array ]] && { scroll_back "$spot"; return; } ;;
-    dwindle) [[ $(jq -r '.box | type' <<<"$spot") == array ]] && { dwindle_back "$spot"; return; } ;;
+    dwindle)
+      # The screen can have moved on the desktop, or changed size, since: its boxes go along.
+      spot=$(hyprctl monitors -j | jq -c --argjson spot "$spot" '
+        (first(.[] | select(.name == $spot.monitor)
+          | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end) as $px
+          | [.x + .reserved[0], .y + .reserved[1], ($px[0] / .scale | floor) - .reserved[0] - .reserved[2], ($px[1] / .scale | floor) - .reserved[1] - .reserved[3]]) // null) as $now
+        | $spot.area as $was
+        | def moved: [($now[0] + (.[0] - $was[0]) * $now[2] / $was[2]), ($now[1] + (.[1] - $was[1]) * $now[3] / $was[3]), .[2] * $now[2] / $was[2], .[3] * $now[3] / $was[3]] | map(round);
+        if $now == null or $was == null or $now == $was then $spot else $spot | .box |= moved | .others |= map(.box |= moved) end') || spot=$1
+      [[ $(jq -r '.box | type' <<<"$spot") == array ]] && { dwindle_back "$spot"; return; } ;;
     esac
   fi
   hypr_dispatch "hl.dsp.window.float({ window = \"$window\", action = \"disable\" })" settiled "$window"

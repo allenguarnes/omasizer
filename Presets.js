@@ -285,10 +285,10 @@ function previewAspect(windows) {
 
 // The columns that make `count` previews of one shape largest in a space: { columns, width, height },
 // the size being a preview's own. Around each go `padX` and `padY`, and `gap` between them; neither
-// side gets longer than `longest`, and the width no less than `least`.
-function previewGrid(count, aspect, width, height, padX, padY, gap, longest, least) {
+// side gets longer than `longest`.
+function previewGrid(count, aspect, width, height, padX, padY, gap, longest) {
   var best = previewFit(count, aspect, width, height, padX, padY, gap, longest)
-  best.width = Math.max(1, least, Math.floor(best.width))
+  best.width = Math.max(1, Math.floor(best.width))
   best.height = Math.max(1, Math.floor(best.width / aspect))
   return best
 }

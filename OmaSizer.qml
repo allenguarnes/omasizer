@@ -212,6 +212,7 @@ Item {
     root.view = "menu"
     root.pendingOffer = ""
     offerTimeout.stop()
+    if (root.service && typeof root.service.forgetAsking === "function") root.service.forgetAsking()
     root.assist = null
     root.assistTag = ""
     root.selectedIndex = 0
@@ -354,7 +355,8 @@ Item {
     hoverGate.reset()
     if (root.assistStep < root.assist.free.length && root.assistWindows.length) return
     if (root.assistWindows.length)
-      root.service.run([script].concat(root.assistExpect(root.assist), ["--reflow", "--chosen", JSON.stringify(root.assistChosen), "--layout", JSON.stringify(root.assistLayout), "--span",
+      root.service.run([script].concat(root.assistExpect(root.assist), ["--reflow", "--chosen", JSON.stringify(root.assistChosen),
+        "--offered", JSON.stringify(root.assist.windows.map(function(w) { return w.address })), "--layout", JSON.stringify(root.assistLayout), "--span",
         String(root.assistSpan[0]), String(root.assistSpan[1]), root.assist.window]))
     root.dismiss()
   }
@@ -946,7 +948,7 @@ Item {
             readonly property real labelHeight: Style.font.title + Style.spacing.controlPaddingY * 2
             readonly property var grid: Presets.previewGrid(root.assistWindows.length, Presets.previewAspect(root.assistWindows),
               assistColumn.width, Math.max(1, assistColumn.height - assistHeader.height - assistColumn.spacing),
-              pad * 2, labelHeight + pad * 2, spacing, Style.space(420), Style.space(48))
+              pad * 2, labelHeight + pad * 2, spacing, Style.space(420))
             readonly property real tileWidth: grid.width + pad * 2
 
             Repeater {

@@ -435,6 +435,12 @@ echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note
 echo '{"plugins":[{"id":"omasizer","overflow":"minimize"}]}' >"$tmp/omarchy/shell.json"
 AT=12,68 SIZE=941,1120 expect_moved $'0xdef minimize\n0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --reflow --chosen '["0x123"]' --layout "$halves" --span 0 0
 rm "$tmp/omarchy/shell.json"
+# One that opened while the user chose wasn't offered, and is left be.
+echo '{"0xabc":{"zones":'"$halves"',"span":[0,0],"stableId":"18000012"},'"$(note 0xdef "$halves" 1),$(note 0x123 "$halves" 1)}" >"$tmp/omasizer-layouts.json"
+echo '{"plugins":[{"id":"omasizer","overflow":"minimize"}]}' >"$tmp/omarchy/shell.json"
+CLIENTS="[$(win 0xabc 12 68 941 1120),$(win 0xdef 967 68 941 1120),$(win 0x123 967 68 941 1120),$(win 0x777 300 300 500 400 1 floated)]" AT=12,68 SIZE=941,1120 \
+  expect_moved $'0xdef minimize\n0xabc resize 941,1120\n0xabc move 12,68\n0xabc raise' --reflow --chosen '["0x123"]' --offered '["0x123","0xdef"]' --layout "$halves" --span 0 0
+rm "$tmp/omarchy/shell.json"
 # Nothing could follow, or no zone is free: nothing to ask.
 export CLIENTS="[$(win 0xabc 12 68 941 1120)]"
 [[ -z $(AT=12,68 SIZE=941,1120 plan --assist always --layout "$thirds" --span 0 0) ]] || { echo "asked with no window to choose" >&2; exit 1; }
@@ -585,7 +591,7 @@ unset MONITORS
 # Only one of them, and only with a layout and a span; --minimized only right after --assist's choice.
 for args in "--assist sometimes --layout $halves --span 0 0" "--alone --zone 0 0 0.5 1" "--reflow 800 600" "--alone --assist always --layout $halves --span 0 0" \
   "--minimized --layout $halves --span 0 0" "--alone --minimized --layout $halves --span 0 0" "--assist --minimized always --layout $halves --span 0 0" \
-  "--reflow --chosen 0x123 --layout $halves --span 0 0" "--reflow --chosen [1] --layout $halves --span 0 0" "--chosen [] --layout $halves --span 0 0"; do
+  "--reflow --chosen 0x123 --layout $halves --span 0 0" "--reflow --chosen [1] --layout $halves --span 0 0" "--reflow --offered [] --layout $halves --span 0 0" "--reflow --chosen [] --offered [1] --layout $halves --span 0 0" "--chosen [] --layout $halves --span 0 0"; do
   if "$root/bin/omasizer" $args 2>/dev/null; then echo "accepted: $args" >&2; exit 1; fi
 done
 
@@ -680,6 +686,11 @@ got=$(WORKSPACES='[{"id":1,"tiledLayout":"dwindle"}]' CLIENTS="[$(tiled 0xdef 18
 echo '{"0x111":{"box":[631,38,400,1150],"floating":false,"fullscreen":0,"stableId":"18000021","seq":1,"tiled":{"layout":"dwindle","workspace":1,"box":[631,38,400,1150],"others":[{"address":"0xdef","stableId":"18000020","box":[17,38,600,1150]},{"address":"0x222","stableId":"18000022","box":[1045,38,860,1150]}]}}}' >"$tmp/omasizer-restore.json"
 got=$(WORKSPACES='[{"id":1,"tiledLayout":"dwindle"}]' CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x222 18000022 631,38 1274,1150),$(tiled 0x111 18000021 631,38 400,1150)]" layout_log --restore 0x111)
 [[ $got == $'hl.dsp.layout("preselect l")\nhl.dsp.window.float({ action = "disable" })\nhl.dsp.layout("splitratio 0.639 exact")' ]] || { echo "dwindle restore: $got" >&2; exit 1; }
+# The same with its screen moved on the desktop since, by 1920 px, the windows on it along.
+echo '{"0x111":{"box":[631,38,400,1150],"floating":false,"fullscreen":0,"stableId":"18000021","seq":1,"tiled":{"layout":"dwindle","workspace":1,"monitor":"DP-1","area":[0,26,1920,1174],"box":[631,38,400,1150],"others":[{"address":"0xdef","stableId":"18000020","box":[17,38,600,1150]},{"address":"0x222","stableId":"18000022","box":[1045,38,860,1150]}]}}}' >"$tmp/omasizer-restore.json"
+got=$(MONITORS='[{"id":0,"name":"DP-1","x":1920,"y":0,"width":3200,"height":2000,"scale":1.6666666,"transform":0,"reserved":[0,26,0,0],"activeWorkspace":{"id":1}}]' WORKSPACES='[{"id":1,"monitor":"DP-1","tiledLayout":"dwindle"}]' \
+  CLIENTS="[$(tiled 0xdef 18000020 1937,38 600,1150),$(tiled 0x222 18000022 2551,38 1274,1150),$(tiled 0x111 18000021 2551,38 400,1150)]" layout_log --restore 0x111)
+[[ $got == $'hl.dsp.layout("preselect l")\nhl.dsp.window.float({ action = "disable" })\nhl.dsp.layout("splitratio 0.639 exact")' ]] || { echo "dwindle restore, screen moved: $got" >&2; exit 1; }
 # A whole workspace goes back the last window first, each as its own restore.
 echo '{"0xdef":{"box":[1,2,300,200],"floating":true,"fullscreen":0,"stableId":"18000020","seq":100},"0x222":{"box":[5,6,300,200],"floating":true,"fullscreen":0,"stableId":"18000022","seq":200},"0x111":{"box":[9,9,300,200],"floating":true,"fullscreen":0,"stableId":"18000099","seq":300}}' >"$tmp/omasizer-restore.json"
 : >"$LOG"; CLIENTS=$columns "$root/bin/omasizer" --restore-workspace 0xdef
