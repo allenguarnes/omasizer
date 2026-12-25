@@ -998,17 +998,19 @@ tile_back() {
 # comes from, so it is moved after it. Without one noted, or with it on yet another screen now, the
 # window goes to the workspace shown there.
 if [[ $mode == restore ]]; then
-  read -r there there_monitor remade < <(jq -rn --argjson on "$monitor" --argjson box "[$x, $y, $width, $height]" --argjson note "$restore" \
+  read -r there there_monitor there_id remade < <(jq -rn --argjson on "$monitor" --argjson box "[$x, $y, $width, $height]" --argjson note "$restore" \
     --argjson monitors "$(hyprctl monitors -j)" --argjson workspaces "$(hyprctl workspaces -j)" '
     ($box[0] + $box[2] / 2) as $mx | ($box[1] + $box[3] / 2) as $my
-    # The note of a tiled window names its screen: a scrolling column can lie past the edge, over another one.
-    | first(($monitors[] | select(.name == ($note.tiled | .monitor?))), ($monitors[] | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end) as $px
+    # The note of a tiled window names its screen: a scrolling column can lie past the edge, over another
+    # one, and with the screen gone, another can be in its place. Then the window stays where it is.
+    | ($note.tiled | .monitor? // "") as $named
+    | first(($monitors[] | select($named != "" and .name == $named)), ($monitors[] | select($named == "") | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end) as $px
         | select($mx >= .x and $mx < .x + $px[0] / .scale and $my >= .y and $my < .y + $px[1] / .scale))) as $m
     | select($m.id != $on)
     | ($note.workspace | if type == "number" and . >= 1 then . else null end) as $ws
     | (first($workspaces[] | select(.id == $ws)) // null) as $live
-    | if $ws != null and ($live == null or $live.monitor == $m.name) then "\($ws) \($m.name) \($live == null)"
-      else $m.activeWorkspace.id | if type == "number" and . >= 1 then "\(.) \($m.name) false" else "none" end end') || there=""
+    | if $ws != null and ($live == null or $live.monitor == $m.name) then "\($ws) \($m.name) \($m.id) \($live == null)"
+      else $m.activeWorkspace.id | if type == "number" and . >= 1 then "\(.) \($m.name) \($m.id) false" else "none" end end') || there=""
   # That screen shows a named workspace, which this can't send a window to: it keeps its note for later.
   [[ $there != none ]] || { echo "omasizer: no workspace to send the window back to on its screen" >&2; exit 1; }
   if [[ $there =~ ^[0-9]+$ ]]; then
@@ -1016,6 +1018,13 @@ if [[ $mode == restore ]]; then
     if [[ $remade == true && $there_monitor =~ ^[A-Za-z0-9_.:-]+$ ]]; then
       hypr_dispatch "hl.dsp.workspace.move({ workspace = \"$there\", monitor = \"$there_monitor\" })" moveworkspacetomonitor "$there $there_monitor"
     fi
+    # Screens can change meanwhile: off the one it goes back to, it keeps its note, to try again.
+    for _ in {1..10}; do
+      read_client
+      [[ $(jq .monitor <<<"$client") != "$there_id" ]] || break
+      sleep 0.03
+    done
+    [[ $(jq .monitor <<<"$client") == "$there_id" ]] || { echo "omasizer: the window did not reach $there_monitor" >&2; exit 1; }
   fi
 fi
 
@@ -1096,5 +1105,12 @@ if [[ -n $layout || $mode == size ]]; then
     'if $l == null then null else { zones: $l, span: $s, stableId: $id } + (if $t == [] then {} else { trail: $t } end) end')"
 fi
 
-# Asked to choose, the menu gets the choice once the window is in its place.
+# Asked to choose, the menu gets the choice once the window is in its place, without the windows
+# closed since; with none left, or this one closed, there is nothing to ask.
+if [[ -n $assist_plan ]]; then
+  assist_plan=$(hyprctl clients -j | jq -c --argjson plan "$assist_plan" '
+    [.[] | [.address, (.stableId // "" | tostring)]] as $open
+    | $plan | .windows |= map(select([.address, .stableId] | IN($open[])))
+    | select((.windows | length) > 0 and (.window | IN($open[][0])))') || assist_plan=""
+fi
 [[ -z $assist_plan ]] || printf '%s\n' "$assist_plan"
