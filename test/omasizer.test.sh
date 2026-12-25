@@ -12,7 +12,8 @@ cat >"$tmp/hyprctl" <<'STUB'
 case "$1 $2" in
 "activewindow -j") echo '{"address":"0xabc","stableId":"'"${SID:-18000012}"'","floating":true,"fullscreen":'"${FS:-0}"',"monitor":0,"workspace":{"id":1},"at":['"${AT:-300,200}"'],"size":['"${SIZE:-800,600}"'],"tags":["omarchy-floating-workspace","terminal*"]}' ;;
 # A window sent to a workspace since the log was last emptied is there, unless STUCK is set.
-"clients -j") [[ -z ${FAILONCE:-} ]] || { echo >>"$FAILONCE"; [[ $(wc -l <"$FAILONCE") != 2 ]] || exit "${FAILAS:-1}"; }; [[ -z ${NOCLIENTS:-} ]] || ! grep -q "workspace = " "$LOG" || exit 1; { [[ -n ${CLIENTS:-} ]] && echo "$CLIENTS" || echo '[{"address":"0xdef","stableId":"18000020","floating":false,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":[5,5],"size":[800,600],"tags":[]}]'; } | jq -c --arg closed "$([[ -s $LOG ]] && echo "${CLOSED:-}")" 'map(select(.address != $closed))' | jq -c --argjson monitors "$([[ -n ${MOVED:-} ]] && cat "$MOVED" || echo "${MONITORS:-[]}")" \
+# The window at FLOATS floats until it is tiled.
+"clients -j") [[ -z ${FLOATS:-} ]] || grep -q "$FLOATS\", action = \"disable\"" "$LOG" || { jq -c --arg a "$FLOATS" 'map(if .address == $a then .floating = true else . end)' <<<"$CLIENTS"; exit; }; [[ -z ${FAILONCE:-} ]] || { echo >>"$FAILONCE"; [[ $(wc -l <"$FAILONCE") != 2 ]] || exit "${FAILAS:-1}"; }; [[ -z ${NOCLIENTS:-} ]] || ! grep -q "workspace = " "$LOG" || exit 1; { [[ -n ${CLIENTS:-} ]] && echo "$CLIENTS" || echo '[{"address":"0xdef","stableId":"18000020","floating":false,"fullscreen":0,"monitor":0,"workspace":{"id":1},"at":[5,5],"size":[800,600],"tags":[]}]'; } | jq -c --arg closed "$([[ -s $LOG ]] && echo "${CLOSED:-}")" 'map(select(.address != $closed))' | jq -c --argjson monitors "$([[ -n ${MOVED:-} ]] && cat "$MOVED" || echo "${MONITORS:-[]}")" \
   --argjson workspaces "${WORKSPACES:-[]}" \
   --arg screens "$(sed -nE 's/^hl.dsp.workspace.move\(\{ workspace = "([0-9]+)", monitor = "([^"]+)".*/\1 \2/p' "$LOG" 2>/dev/null)" \
   --arg moves "$([[ -n ${STUCK:-} ]] || sed -nE 's/^hl.dsp.window.move\(\{ window = "address:(0x[0-9a-f]+)", workspace = "([0-9]+)".*/\1 \2/p' "$LOG" 2>/dev/null)" '
@@ -684,7 +685,7 @@ CLIENTS=$columns run --zone 0.5 0 0.5 1 0x222 >/dev/null
 [[ $(jq -c '."0xdef".tiled' "$tmp/omasizer-restore.json") == '{"layout":"scrolling","workspace":1,"monitor":"","columns":[[{"address":"0xdef","stableId":"18000020"}],[{"address":"0x111","stableId":"18000021"},{"address":"0x222","stableId":"18000022"}]],"column":0,"row":0,"width":0.323}' ]] \
   || { echo "scrolling note: $(jq -c '."0xdef"' "$tmp/omasizer-restore.json")" >&2; exit 1; }
 [[ $(jq -c '."0x222".tiled | [.column, .row]' "$tmp/omasizer-restore.json") == '[1,1]' ]] || { echo "shared column note: $(jq -c '."0x222"' "$tmp/omasizer-restore.json")" >&2; exit 1; }
-layout_log() { : >"$LOG"; "$root/bin/omasizer" "$@"; { grep -E 'float|layout|swap' "$LOG" || true; } | sed -E 's/window = "address:0x[a-f0-9]+"(, )?//'; }
+layout_log() { : >"$LOG"; FLOATS=${TILED-${*: -1}} "$root/bin/omasizer" "$@"; { grep -E 'float|layout|swap' "$LOG" || true; } | sed -E 's/window = "address:0x[a-f0-9]+"(, )?//'; }
 # Back in the tiling it lands after the focused column; here last. It goes left of the column that
 # was on its right, and takes its width back.
 got=$(CLIENTS="[$(tiled 0x111 18000021 17,38 600,560),$(tiled 0x222 18000022 17,608 600,560),$(tiled 0xdef 18000020 631,38 600,1150)]" layout_log --restore 0xdef)
@@ -716,6 +717,22 @@ echo '{"0x111":{"box":[631,38,400,1150],"floating":false,"fullscreen":0,"stableI
 got=$(WORKSPACES='[{"id":1,"tiledLayout":"dwindle"}]' CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x222 18000022 631,38 1274,1150),$(tiled 0x111 18000021 631,38 400,1150)]" layout_log --restore 0x111)
 [[ $got == $'hl.dsp.layout("preselect l")\nhl.dsp.window.float({ action = "disable" })\nhl.dsp.layout("splitratio 0.639 exact")' ]] || { echo "dwindle restore: $got" >&2; exit 1; }
 grep -q 'w.address == "0x222".*preselect l.*float({ window = "address:0x111"' "$LOG.eval" && in_one_go 'preselect\|w.address == "0x111".*splitratio' || { echo "dwindle restore, loose focus: $(cat "$LOG.eval")" >&2; exit 1; }
+# The window to act on gone, so that another keeps the focus, nothing is done to that one; what names
+# its window still is.
+if command -v lua >/dev/null; then
+  got=$(lua - "$LOG.eval" <<'LUA'
+local function named(kind) return function(what) return kind .. (type(what) == "table" and ":" .. tostring(what.window) or "") end end
+hl = { get_active_window = function() return { address = "0xc" } end, dispatch = print,
+  dsp = { focus = named("focus"), layout = named("layout"), window = { float = named("float"), swap = named("swap") } } }
+for line in io.lines(arg[1]) do if line ~= "" then assert(load(line))() end end
+LUA
+  )
+  [[ $got == $'focus:address:0x222\nfloat:address:0x111\nfocus:address:0x111' ]] || { echo "acted on another window: $got" >&2; exit 1; }
+fi
+# Tiled again by hand meanwhile, it is floated first: it can only be put back in its place coming in.
+echo '{"0x111":{"box":[631,38,400,1150],"floating":false,"fullscreen":0,"stableId":"18000021","seq":1,"tiled":{"layout":"dwindle","workspace":1,"box":[631,38,400,1150],"others":[{"address":"0xdef","stableId":"18000020","box":[17,38,600,1150]},{"address":"0x222","stableId":"18000022","box":[1045,38,860,1150]}]}}}' >"$tmp/omasizer-restore.json"
+got=$(TILED="" WORKSPACES='[{"id":1,"tiledLayout":"dwindle"}]' CLIENTS="[$(tiled 0xdef 18000020 17,38 600,1150),$(tiled 0x222 18000022 631,38 1274,1150),$(tiled 0x111 18000021 631,38 400,1150)]" layout_log --restore 0x111)
+[[ $got == $'hl.dsp.window.float({ action = "enable" })\nhl.dsp.layout("preselect l")\nhl.dsp.window.float({ action = "disable" })\nhl.dsp.layout("splitratio 0.639 exact")' ]] || { echo "retiled dwindle restore: $got" >&2; exit 1; }
 # The same with its screen moved on the desktop since, by 1920 px, the windows on it along.
 echo '{"0x111":{"box":[631,38,400,1150],"floating":false,"fullscreen":0,"stableId":"18000021","seq":1,"tiled":{"layout":"dwindle","workspace":1,"monitor":"DP-1","area":[0,26,1920,1174],"box":[631,38,400,1150],"others":[{"address":"0xdef","stableId":"18000020","box":[17,38,600,1150]},{"address":"0x222","stableId":"18000022","box":[1045,38,860,1150]}]}}}' >"$tmp/omasizer-restore.json"
 got=$(MONITORS='[{"id":0,"name":"DP-1","x":1920,"y":0,"width":3200,"height":2000,"scale":1.6666666,"transform":0,"reserved":[0,26,0,0],"activeWorkspace":{"id":1}}]' WORKSPACES='[{"id":1,"monitor":"DP-1","tiledLayout":"dwindle"}]' \

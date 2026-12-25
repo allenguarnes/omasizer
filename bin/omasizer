@@ -903,18 +903,19 @@ remember() {
     && mv "$file.$$" "$file"
 }
 
-# Dispatchers that act on whatever has the focus, given as Lua, with the window at address $1
-# focused. Hyprland runs them in one go: with follow_mouse, a pointer that moves can put the focus
-# on another window between two calls. False if this Hyprland can't do that.
+# $2, a dispatcher that acts on whatever has the focus, given as Lua, with the window at address $1
+# focused; then $3, if given, which names its window. Hyprland runs them in one go: with
+# follow_mouse, a pointer that moves can put the focus on another window between two calls. If the
+# window can't be focused, having closed, $2 is left out. False if this Hyprland can't do that.
 focused_run() {
-  local who=$1 lua action
-  shift
-  lua="local w = hl.get_active_window()
-if not (w and w.address == \"$who\") then
-hl.dispatch(hl.dsp.focus({ window = \"address:$who\" }))
-end"
-  for action; do lua+=$'\n'"hl.dispatch($action)"; done
-  hyprctl eval "$lua" >/dev/null 2>&1
+  hyprctl eval "local function there() local w = hl.get_active_window() return w and w.address == \"$1\" end
+if not there() then
+hl.dispatch(hl.dsp.focus({ window = \"address:$1\" }))
+end
+if there() then
+hl.dispatch($2)
+end${3:+
+hl.dispatch($3)}" >/dev/null 2>&1
 }
 
 # A layout message about the returning window.
@@ -1026,6 +1027,10 @@ tile_back() {
   layout=$(hyprctl workspaces -j | jq -r --argjson ws "$ws" 'first(.[] | select(.id == $ws) | .tiledLayout // "") // ""') || layout=""
   if [[ $spot != null ]] && jq -en --argjson spot "$spot" --argjson ws "$ws" --arg layout "$layout" \
       '$spot | type == "object" and .workspace == $ws and .layout == $layout' >/dev/null 2>&1; then
+    # Tiled again by the user meanwhile, it leaves the tiling first, to come back into it at its place.
+    if [[ $floating != true && $layout =~ ^(scrolling|dwindle)$ ]]; then
+      hypr_dispatch "hl.dsp.window.float({ window = \"$window\", action = \"enable\" })" setfloating "$window"
+    fi
     case $layout in
     scrolling) [[ $(jq -r '.columns | type' <<<"$spot") == array ]] && { scroll_back "$spot"; return; } ;;
     dwindle)
