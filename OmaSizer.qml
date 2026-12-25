@@ -565,9 +565,9 @@ Item {
         Keys.onPressed: function(event) {
           var digit = event.key - Qt.Key_1
           var shift = (event.modifiers & Qt.ShiftModifier) && event.key !== Qt.Key_Backtab
-          var along = Util.readingKey(event, true)
-          var back = event.key === Qt.Key_Up || event.key === Qt.Key_K || along === Qt.Key_Left || event.key === Qt.Key_Backtab
-          var forward = event.key === Qt.Key_Down || event.key === Qt.Key_J || along === Qt.Key_Right || event.key === Qt.Key_Tab
+          // Left and Right as they are in every language: the zones of a layout show places on the screen.
+          var back = event.key === Qt.Key_Up || event.key === Qt.Key_K || event.key === Qt.Key_Left || event.key === Qt.Key_H || event.key === Qt.Key_Backtab
+          var forward = event.key === Qt.Key_Down || event.key === Qt.Key_J || event.key === Qt.Key_Right || event.key === Qt.Key_L || event.key === Qt.Key_Tab
           if (event.key === Qt.Key_Escape) root.dismiss()
           else if (back) shift ? root.extend(-1) : root.move(-1)
           else if (forward) shift ? root.extend(1) : root.move(1)
